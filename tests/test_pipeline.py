@@ -15,7 +15,7 @@ def pipeline(tmp_path_factory):
     root = tmp_path_factory.mktemp("data")
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("WINTER_ROADS_DATA_DIR", str(root))
-        patch.delenv("R2_BUCKET", raising=False)
+        patch.setenv("WINTER_ROADS_LOCAL_ONLY", "1")
         store = LocalStore(root)
         write_sample(store)
         # A truncated download must not stop the day from loading.

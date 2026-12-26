@@ -197,7 +197,7 @@ def write_sample(store: LocalStore) -> None:
 def main() -> None:
     # Always local and always separate, whatever .env says.
     os.environ["WINTER_ROADS_DATA_DIR"] = "data_sample"
-    os.environ.pop("R2_BUCKET", None)
+    os.environ["WINTER_ROADS_LOCAL_ONLY"] = "1"
     write_sample(LocalStore(data_dir()))
 
     from winter_roads.definitions import defs

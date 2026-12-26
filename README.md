@@ -65,7 +65,13 @@ Each run fetches one feed. Chain controls for each district are saved every 5 mi
 
 The collector is built to stay inside R2's free limits. It writes at most one file a minute, refuses any file over 40 KB, and stops for good on 1 May 2027 UTC. That caps storage at 7.3 GB, and it should really use about 2 GB. Dagster downloads each file once and keeps a copy in `data/raw`. The free limits cover your whole Cloudflare account, so other R2 buckets count too.
 
-To make Dagster read from R2, copy `.env.example` to `.env` and fill in a read-only R2 token.
+To make Dagster read from R2, create an R2 API token with **Object Read only** access to the bucket. Then run this from the main folder and paste in the values:
+
+```
+python -m winter_roads.r2_login
+```
+
+It checks the token, then saves it in Windows Credential Manager (or the equivalent on macOS). The project folder never holds a key. On a server, set the environment variables `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` instead.
 
 ## What gets built
 

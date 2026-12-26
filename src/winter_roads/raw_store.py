@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from winter_roads.config import data_dir
+from winter_roads.r2_login import connect, load_login
 
 STAMP = "%Y%m%dT%H%M%SZ"
 
@@ -100,18 +101,7 @@ class R2Store:
 
 
 def open_store() -> RawStore:
-    """R2 when R2_BUCKET is set, otherwise the local data folder."""
-    bucket = os.environ.get("R2_BUCKET")
-    if not bucket:
-        return LocalStore(data_dir())
-
-    import boto3
-
-    client = boto3.client(
-        "s3",
-        endpoint_url=f"https://{os.environ['R2_ACCOUNT_ID']}.r2.cloudflarestorage.com",
-        aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"],
-        aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"],
-        region_name="auto",
-    )
-    return R2Store(client, bucket, LocalStore(data_dir()))
+    """R2 when a login is saved, otherwise only the local data folder."""
+    cache = LocalStore(data_dir())
+    login = None if os.environ.get("WINTER_ROADS_LOCAL_ONLY") else load_login()
+    return R2Store(connect(login), login["R2_BUCKET"], cache) if login else cache
