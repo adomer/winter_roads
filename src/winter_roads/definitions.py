@@ -167,14 +167,16 @@ refresh = dg.define_asset_job("refresh", selection=dg.AssetSelection.all(), part
 def new_raw_files(context: dg.SensorEvaluationContext):
     """Run a day again whenever raw files have arrived for it.
 
-    The cursor remembers how many files each day had. Older days are only
-    listed the first time they are seen, which keeps R2 listing calls low.
+    The cursor remembers how many files each day had. Only the newest days, and the last
+    few loaded before Dagster was closed, can have gained files. Listing just those and
+    any unseen days keeps R2 listing calls low.
     """
     store = open_store()
     seen: dict[str, int] = json.loads(context.cursor) if context.cursor else {}
     dates = sorted({date for source in SOURCES for date in store.dates(source)})
     known = set(daily.get_partition_keys())
-    to_check = [d for d in dates if d in known and (d not in seen or d in dates[-RECENT_DAYS:])]
+    may_have_grown = {*dates[-RECENT_DAYS:], *sorted(seen)[-RECENT_DAYS:]}
+    to_check = [d for d in dates if d in known and (d not in seen or d in may_have_grown)]
 
     requests = []
     for date in to_check:

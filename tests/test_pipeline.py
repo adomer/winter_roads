@@ -106,3 +106,22 @@ def test_sensor_only_reruns_days_with_new_files(pipeline):
     LocalStore(root).write("raw/weather/dt=2026-12-04/donner/20261204T115500Z.json.gz", b"{}")
     third = definitions.new_raw_files(dg.build_sensor_context(cursor=first.cursor))
     assert [r.partition_key for r in third.run_requests] == ["2026-12-04"]
+
+
+def test_sensor_finishes_a_day_that_was_partly_loaded(tmp_path, monkeypatch, pipeline):
+    _, definitions, _ = pipeline
+    monkeypatch.setenv("WINTER_ROADS_DATA_DIR", str(tmp_path))
+    store = LocalStore(tmp_path)
+
+    def collect(day: int, hour: int) -> None:
+        name = f"202612{day:02}T{hour:02}0000Z.json.gz"
+        store.write(f"raw/weather/dt=2026-12-{day:02}/donner/{name}", b"{}")
+
+    collect(1, 0)
+    first = definitions.new_raw_files(dg.build_sensor_context())
+    # Dagster is closed while the rest of day 1 and six more days are collected.
+    collect(1, 12)
+    for day in range(2, 8):
+        collect(day, 0)
+    later = definitions.new_raw_files(dg.build_sensor_context(cursor=first.cursor))
+    assert [r.partition_key for r in later.run_requests] == [f"2026-12-0{d}" for d in range(1, 8)]
