@@ -41,7 +41,7 @@ This invents a storm, runs every step on it, and writes the results to `data_sam
 python -m winter_roads.collect --every 5
 ```
 
-This saves the live feeds to `data/` every five minutes until you stop it. In a second terminal, activate the environment again and start Dagster:
+This saves the live feeds to `data/` every five minutes until you stop it. You do not need it once the Cloudflare collector below is online. In a second terminal, activate the environment again and start Dagster:
 
 ```
 python -m winter_roads.dev
@@ -71,7 +71,7 @@ To make Dagster read from R2, create an R2 API token with **Object Read only** a
 python -m winter_roads.r2_login
 ```
 
-It checks the token, then saves it in Windows Credential Manager (or the equivalent on macOS). The project folder never holds a key. On a server, set the environment variables `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` instead.
+It checks the token, then saves it in Windows Credential Manager (or the equivalent on macOS). The project folder never holds a key. On a server, set the environment variables `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` instead. Set `WINTER_ROADS_LOCAL_ONLY=1` to make Dagster ignore R2 and use only local files.
 
 ## What gets built
 
@@ -101,7 +101,7 @@ cd collector
 npm test
 ```
 
-`pytest` runs the whole pipeline on the made-up storm and takes a minute or two. GitHub Actions runs all of these on each pull request.
+`pytest` runs the whole pipeline on the made-up storm and takes a minute or two. GitHub Actions runs these, plus formatting and type checks, on pull requests and on pushes to `main`.
 
 ## Settings
 
@@ -110,3 +110,7 @@ npm test
 ## Data
 
 Road data is from [Caltrans](https://cwwp2.dot.ca.gov/) and forecasts are from the [National Weather Service](https://www.weather.gov/documentation/services-web-api). This is not for travel decisions. Check [QuickMap](https://quickmap.dot.ca.gov/) before driving.
+
+## License
+
+[MIT](LICENSE)

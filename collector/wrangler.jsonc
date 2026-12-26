@@ -8,7 +8,6 @@
   "triggers": { "crons": ["* * * * *"] },
   "r2_buckets": [{ "binding": "RAW", "bucket_name": "winter-roads-raw" }],
   // The National Weather Service asks callers to identify themselves.
-  // Add your public repo URL here once it exists.
   "vars": { "USER_AGENT": "winter-roads-pipeline/0.1" },
   "observability": { "enabled": true }
 }
