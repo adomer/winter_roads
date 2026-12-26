@@ -132,6 +132,8 @@ def pass_report() -> dg.MaterializeResult:
     path.parent.mkdir(parents=True, exist_ok=True)
 
     with duckdb.connect(str(data_dir() / "winter_roads.duckdb"), read_only=True) as connection:
+        # Without this, DuckDB writes times in the computer's own time zone.
+        connection.execute("set TimeZone = 'UTC'")
 
         def records(sql: str) -> list[dict]:
             cursor = connection.execute(sql)

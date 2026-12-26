@@ -25,7 +25,7 @@ pass_report.json for the website
 You need Python 3.11, 3.12 or 3.13. From this folder, in PowerShell:
 
 ```powershell
-py -m venv .venv
+python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
 python -m winter_roads.sample
