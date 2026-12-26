@@ -63,6 +63,8 @@ npx wrangler deploy
 
 Each run fetches one feed. Chain controls for each district are saved every 5 minutes, lane closures every 15, and each pass forecast every 40.
 
+The collector is built to stay inside R2's free limits. It writes at most one file a minute, refuses any file over 40 KB, and stops for good on 1 May 2027 UTC. That caps storage at 7.3 GB, and it should really use about 2 GB. Dagster downloads each file once and keeps a copy in `data/raw`. The free limits cover your whole Cloudflare account, so other R2 buckets count too.
+
 To make Dagster read from R2, copy `.env.example` to `.env` and fill in a read-only R2 token.
 
 ## What gets built

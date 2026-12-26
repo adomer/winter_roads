@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type Env, collect } from "../src/index";
+import worker, { COLLECT_UNTIL, type Env, MAX_BYTES, collect } from "../src/index";
 import { chainJobs, jobFor, laneJobs, rawKey, weatherJobs } from "../src/schedule";
 
 const START = Date.UTC(2026, 11, 26, 0, 0);
@@ -52,6 +52,30 @@ describe("collect", () => {
     vi.stubGlobal("fetch", vi.fn(async () => replies.shift()));
     const { env, stored } = fakeEnv();
     await collect(chainJobs[0], env, 0);
+    expect(stored.size).toBe(1);
+  });
+
+  it("refuses a file that would threaten the free storage limit", async () => {
+    // Random text barely compresses, so this stays over the limit once gzipped.
+    const noise = Array.from({ length: MAX_BYTES * 2 }, () =>
+      String.fromCharCode(97 + Math.floor(Math.random() * 26)),
+    ).join("");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(`{"data": "${noise}"}`)));
+    const { env, stored } = fakeEnv();
+    await expect(collect(chainJobs[0], env, 0)).rejects.toThrow("over the 40000 limit");
+    expect(stored.size).toBe(0);
+  });
+
+  it("stops for good when the season ends", async () => {
+    const fetchMock = vi.fn(async () => new Response("{}"));
+    vi.stubGlobal("fetch", fetchMock);
+    const { env, stored } = fakeEnv();
+    const run = (scheduledTime: number) =>
+      worker.scheduled({ scheduledTime } as ScheduledController, env);
+
+    await run(COLLECT_UNTIL);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await run(COLLECT_UNTIL - 60_000);
     expect(stored.size).toBe(1);
   });
 

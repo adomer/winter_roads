@@ -65,9 +65,17 @@ class LocalStore:
 
 
 class R2Store:
-    def __init__(self, client: Any, bucket: str):
+    """Raw files in R2, each downloaded once and then kept in the local data folder.
+
+    Raw files never change, so the local copy is always good. This keeps reads close to
+    one per file, however often a day is reloaded. Files that collect.py saved on this
+    computer are included too.
+    """
+
+    def __init__(self, client: Any, bucket: str, cache: LocalStore):
         self.client = client
         self.bucket = bucket
+        self.cache = cache
 
     def _pages(self, **kwargs: str) -> Iterator[dict]:
         paginator = self.client.get_paginator("list_objects_v2")
@@ -76,15 +84,19 @@ class R2Store:
     def dates(self, source: str) -> list[str]:
         pages = self._pages(Prefix=f"raw/{source}/dt=", Delimiter="/")
         prefixes = [p["Prefix"] for page in pages for p in page.get("CommonPrefixes", [])]
-        return sorted(p.rstrip("/").rsplit("dt=", 1)[1] for p in prefixes)
+        remote = {p.rstrip("/").rsplit("dt=", 1)[1] for p in prefixes}
+        return sorted(remote.union(self.cache.dates(source)))
 
     def keys(self, source: str, date: str) -> list[str]:
         pages = self._pages(Prefix=f"raw/{source}/dt={date}/")
-        return sorted(o["Key"] for page in pages for o in page.get("Contents", []))
+        remote = {o["Key"] for page in pages for o in page.get("Contents", [])}
+        return sorted(remote.union(self.cache.keys(source, date)))
 
     def read(self, key: str) -> bytes:
-        body = self.client.get_object(Bucket=self.bucket, Key=key)["Body"].read()
-        return gzip.decompress(body)
+        if not (self.cache.root / key).exists():
+            packed = self.client.get_object(Bucket=self.bucket, Key=key)["Body"].read()
+            self.cache.write(key, gzip.decompress(packed))
+        return self.cache.read(key)
 
 
 def open_store() -> RawStore:
@@ -102,4 +114,4 @@ def open_store() -> RawStore:
         aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"],
         region_name="auto",
     )
-    return R2Store(client, bucket)
+    return R2Store(client, bucket, LocalStore(data_dir()))
