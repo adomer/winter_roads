@@ -1,0 +1,9 @@
+winter_roads:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('WINTER_ROADS_DATA_DIR') }}/winter_roads.duckdb"
+      threads: 4
+      settings:
+        TimeZone: UTC

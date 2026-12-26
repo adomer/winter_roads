@@ -1,0 +1,75 @@
+models:
+  - name: dim_chain_control_points
+    description: Chain control locations, with a new row whenever their details change.
+    columns:
+      - name: point_version_id
+        data_tests: [unique, not_null]
+  - name: fct_chain_control_episodes
+    description: Each unbroken stretch of one status at one point.
+    columns:
+      - name: episode_id
+        data_tests: [unique, not_null]
+      - name: point_id
+        data_tests:
+          - relationships: { arguments: { to: ref('dim_chain_control_points'), field: point_id } }
+      - name: started_at
+        data_tests: [not_null]
+      - name: ended_at
+        description: Null while current. The last sighting when collection stopped mid-episode.
+  - name: fct_lane_closures
+    description: Lane closures and how they ended.
+    columns:
+      - name: closure_key
+        data_tests: [unique, not_null]
+      - name: state
+        data_tests:
+          - accepted_values:
+              arguments: { values: [scheduled, in place, finished, cancelled] }
+  - name: forecast_vs_actual
+    description: Day-ahead snow forecast against chain controls, per pass per Pacific day.
+    columns:
+      - name: outcome
+        data_tests:
+          - accepted_values:
+              arguments: { values: [hit, miss, false alarm, correct quiet day] }
+  - name: pass_status
+    description: What the website shows for each pass.
+    columns:
+      - name: pass_id
+        data_tests: [unique, not_null]
+
+unit_tests:
+  - name: episodes_use_caltrans_change_time
+    description: A status change starts when Caltrans says it did, not when we polled.
+    model: fct_chain_control_episodes
+    given:
+      - input: ref('stg_chain_controls')
+        rows:
+          - { point_id: A, observed_at: "2026-12-25 10:00:00+00", status: R-0, status_changed_at: "2026-12-25 08:00:00+00" }
+          - { point_id: A, observed_at: "2026-12-25 10:05:00+00", status: R-2, status_changed_at: "2026-12-25 10:03:00+00" }
+          - { point_id: A, observed_at: "2026-12-25 10:10:00+00", status: R-2, status_changed_at: "2026-12-25 10:03:00+00" }
+      - input: ref('chain_statuses')
+        rows:
+          - { status: R-0, category: open, severity: 0 }
+          - { status: R-2, category: chains, severity: 5 }
+    expect:
+      rows:
+        - { point_id: A, status: R-0, started_at: "2026-12-25 08:00:00+00", ended_at: "2026-12-25 10:03:00+00", is_current: false, duration_minutes: 123 }
+        - { point_id: A, status: R-2, started_at: "2026-12-25 10:03:00+00", ended_at: null, is_current: true, duration_minutes: 7 }
+
+  - name: episodes_do_not_bridge_gaps
+    description: The same status either side of an outage is two episodes, not one long one.
+    model: fct_chain_control_episodes
+    given:
+      - input: ref('stg_chain_controls')
+        rows:
+          - { point_id: A, observed_at: "2026-12-25 10:00:00+00", status: R-2, status_changed_at: "2026-12-25 10:00:00+00" }
+          - { point_id: A, observed_at: "2026-12-25 10:05:00+00", status: R-2, status_changed_at: "2026-12-25 10:00:00+00" }
+          - { point_id: A, observed_at: "2026-12-25 14:00:00+00", status: R-2, status_changed_at: "2026-12-25 10:00:00+00" }
+      - input: ref('chain_statuses')
+        rows:
+          - { status: R-2, category: chains, severity: 5 }
+    expect:
+      rows:
+        - { started_at: "2026-12-25 10:00:00+00", ended_at: "2026-12-25 10:05:00+00", ends_in_gap: true, starts_after_gap: false, duration_minutes: 5 }
+        - { started_at: "2026-12-25 14:00:00+00", ended_at: null, ends_in_gap: false, starts_after_gap: true, duration_minutes: 0 }

@@ -1,0 +1,6 @@
+models:
+  - name: int_pass_points
+    description: Which pass each chain control point belongs to, if any.
+    columns:
+      - name: point_id
+        data_tests: [unique, not_null]

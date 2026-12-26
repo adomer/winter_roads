@@ -1,0 +1,196 @@
+"""Dagster assets, checks, job and sensor."""
+
+import json
+import os
+import sys
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import dagster as dg
+import duckdb
+from dagster_dbt import DagsterDbtTranslator, DbtCliResource, DbtProject, dbt_assets
+
+from winter_roads.config import REPO_ROOT, SOURCES, data_dir
+from winter_roads.lake import load_day
+from winter_roads.raw_store import RawKey, open_store
+
+STALE_AFTER = timedelta(minutes=30)
+RECENT_DAYS = 3
+
+# dbt reads the same absolute path, wherever Dagster was started from.
+os.environ["WINTER_ROADS_DATA_DIR"] = data_dir().as_posix()
+data_dir().mkdir(parents=True, exist_ok=True)
+
+# Find the dbt installed beside this Python, even when the environment is not activated.
+os.environ["PATH"] = os.pathsep.join([str(Path(sys.executable).parent), os.environ["PATH"]])
+
+# Days are UTC collection dates. end_offset makes today's partition available now.
+daily = dg.DailyPartitionsDefinition(start_date="2026-12-01", timezone="UTC", end_offset=1)
+
+dbt_project = DbtProject(project_dir=REPO_ROOT / "dbt", profiles_dir=REPO_ROOT / "dbt")
+
+
+def manifest_is_stale() -> bool:
+    """True when a dbt file has changed since dbt last described the project."""
+    manifest = dbt_project.manifest_path
+    if not manifest.exists():
+        return True
+    files = [p for p in dbt_project.project_dir.rglob("*") if p.suffix in (".sql", ".yml", ".csv")]
+    sources = [p for p in files if "target" not in p.parts]
+    return max(p.stat().st_mtime for p in sources) > manifest.stat().st_mtime
+
+
+if manifest_is_stale():
+    dbt_project.preparer.prepare(dbt_project)
+
+
+def lake_asset(source: str) -> dg.AssetsDefinition:
+    @dg.asset(
+        key=["lake", source],
+        partitions_def=daily,
+        group_name="lake",
+        kinds={"python", "parquet"},
+        check_specs=[dg.AssetCheckSpec("all_files_parsed", asset=["lake", source])],
+        description=f"One day of {source.replace('_', ' ')} snapshots, rebuilt from raw files.",
+    )
+    def _asset(context: dg.AssetExecutionContext):
+        result = load_day(open_store(), source, context.partition_key)
+        yield dg.MaterializeResult(
+            metadata={"files": result.files, "rows": result.rows},
+            check_results=[
+                dg.AssetCheckResult(
+                    check_name="all_files_parsed",
+                    passed=not result.failed,
+                    severity=dg.AssetCheckSeverity.WARN,
+                    metadata={"failed": len(result.failed), "examples": result.failed[:5]},
+                )
+            ],
+        )
+
+    return _asset
+
+
+@dg.asset_check(asset=["lake", "chain_controls"], blocking=False)
+def collector_is_running() -> dg.AssetCheckResult:
+    """Warn when the newest chain control snapshot is more than 30 minutes old."""
+    store = open_store()
+    dates = store.dates("chain_controls")
+    keys = store.keys("chain_controls", dates[-1]) if dates else []
+    newest = max((RawKey.parse(k).observed_at for k in keys), default=None)
+    age = datetime.now(UTC) - newest if newest else None
+    return dg.AssetCheckResult(
+        passed=age is not None and age <= STALE_AFTER,
+        severity=dg.AssetCheckSeverity.WARN,
+        metadata={"newest_snapshot": newest.isoformat() if newest else "none"},
+    )
+
+
+class Translator(DagsterDbtTranslator):
+    def get_asset_key(self, props):
+        if props["resource_type"] == "source":
+            return dg.AssetKey(["lake", props["name"]])
+        return dg.AssetKey(["warehouse", props["name"]])
+
+    def get_group_name(self, props):
+        return None if props["resource_type"] == "source" else props["fqn"][1]
+
+
+@dbt_assets(
+    manifest=dbt_project.manifest_path,
+    select="tag:daily",
+    partitions_def=daily,
+    dagster_dbt_translator=Translator(),
+    name="dbt_daily",
+)
+def dbt_daily(context: dg.AssetExecutionContext, dbt: DbtCliResource) -> Iterator:
+    """Incremental models: replace only the day being run."""
+    dates = json.dumps({"dt": context.partition_key})
+    yield from dbt.cli(["build", "--vars", dates], context=context).stream()
+
+
+@dbt_assets(
+    manifest=dbt_project.manifest_path,
+    exclude="tag:daily",
+    dagster_dbt_translator=Translator(),
+    name="dbt_history",
+)
+def dbt_history(context: dg.AssetExecutionContext, dbt: DbtCliResource) -> Iterator:
+    """Models that need the whole history, such as closure episodes."""
+    yield from dbt.cli(["build"], context=context).stream()
+
+
+@dg.asset(
+    key=["publish", "pass_report"],
+    deps=[["warehouse", "pass_status"], ["warehouse", "forecast_vs_actual"]],
+    group_name="publish",
+    kinds={"python", "json"},
+)
+def pass_report() -> dg.MaterializeResult:
+    """JSON file for the website: conditions now, and how the forecast has done."""
+    path = data_dir() / "exports" / "pass_report.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    with duckdb.connect(str(data_dir() / "winter_roads.duckdb"), read_only=True) as connection:
+
+        def records(sql: str) -> list[dict]:
+            cursor = connection.execute(sql)
+            names = [column[0] for column in cursor.description]
+            return [dict(zip(names, row, strict=True)) for row in cursor.fetchall()]
+
+        passes = records("select * from pass_status order by pass_name")
+        outcomes = records(
+            "select outcome, count(*) as days from forecast_vs_actual group by 1 order by 1"
+        )
+
+    report = {
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "source": "Caltrans and the National Weather Service",
+        "notice": "Not for travel decisions. Check quickmap.dot.ca.gov before driving.",
+        "passes": passes,
+        "forecast_outcomes": {row["outcome"]: row["days"] for row in outcomes},
+    }
+    path.write_text(json.dumps(report, indent=2, default=datetime.isoformat), encoding="utf-8")
+    return dg.MaterializeResult(metadata={"path": str(path), "passes": len(passes)})
+
+
+refresh = dg.define_asset_job("refresh", selection=dg.AssetSelection.all(), partitions_def=daily)
+
+
+@dg.sensor(
+    job=refresh,
+    minimum_interval_seconds=900,
+    default_status=dg.DefaultSensorStatus.RUNNING,
+)
+def new_raw_files(context: dg.SensorEvaluationContext):
+    """Run a day again whenever raw files have arrived for it.
+
+    The cursor remembers how many files each day had. Older days are only
+    listed the first time they are seen, which keeps R2 listing calls low.
+    """
+    store = open_store()
+    seen: dict[str, int] = json.loads(context.cursor) if context.cursor else {}
+    dates = sorted({date for source in SOURCES for date in store.dates(source)})
+    known = set(daily.get_partition_keys())
+    to_check = [d for d in dates if d in known and (d not in seen or d in dates[-RECENT_DAYS:])]
+
+    requests = []
+    for date in to_check:
+        count = sum(len(store.keys(source, date)) for source in SOURCES)
+        if count != seen.get(date):
+            requests.append(dg.RunRequest(run_key=f"{date}:{count}", partition_key=date))
+            seen[date] = count
+    if not requests:
+        return dg.SkipReason("No new raw files.")
+    return dg.SensorResult(run_requests=requests, cursor=json.dumps(seen))
+
+
+defs = dg.Definitions(
+    assets=[*(lake_asset(source) for source in SOURCES), dbt_daily, dbt_history, pass_report],
+    asset_checks=[collector_is_running],
+    jobs=[refresh],
+    sensors=[new_raw_files],
+    resources={"dbt": DbtCliResource(project_dir=dbt_project)},
+    # DuckDB allows one writer, so steps run one after another.
+    executor=dg.in_process_executor,
+)

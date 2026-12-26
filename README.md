@@ -1,0 +1,104 @@
+# Winter Roads
+
+A pipeline that records chain controls and closures on California's mountain passes, and scores how well the snow forecast predicted them.
+
+Caltrans publishes the current status of each chain control point but not its history. This project builds that history from regular snapshots.
+
+```
+Caltrans + National Weather Service
+        |
+        v
+collector      Cloudflare Worker saves raw files to R2, one feed a minute
+        |
+        v
+Dagster        a sensor spots new files and loads them by day into Parquet
+        |
+        v
+dbt + DuckDB   snapshots become episodes, lane closures and forecast scores
+        |
+        v
+pass_report.json for the website
+```
+
+## Run it on made-up data
+
+You need Python 3.11, 3.12 or 3.13. From this folder, in PowerShell:
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+python -m winter_roads.sample
+```
+
+On macOS or Linux, create the environment with `python3 -m venv .venv` and activate it with `source .venv/bin/activate`.
+
+This invents a storm, runs every step on it, and writes the results to `data_sample/`. No accounts are needed.
+
+## Run it on live data
+
+```
+python -m winter_roads.collect --every 5
+```
+
+This saves the live feeds to `data/` every five minutes until you stop it. In a second terminal, activate the environment again and start Dagster:
+
+```
+python -m winter_roads.dev
+```
+
+Open http://localhost:3000. The sensor looks for new files every 15 minutes. To load a day straight away, open the `refresh` job and materialize that day's partition.
+
+## Put the collector online
+
+The Worker collects without your computer being on. It needs Node.js 22 or later and a Cloudflare account with R2 turned on.
+
+```
+cd collector
+npm install
+npx wrangler login
+npx wrangler r2 bucket create winter-roads-raw
+npx wrangler deploy
+```
+
+Each run fetches one feed. Chain controls for each district are saved every 5 minutes, lane closures every 15, and each pass forecast every 40.
+
+To make Dagster read from R2, copy `.env.example` to `.env` and fill in a read-only R2 token.
+
+## What gets built
+
+| Table | One row per |
+| --- | --- |
+| `fct_chain_control_episodes` | unbroken stretch of one status at one point |
+| `dim_chain_control_points` | version of a point's details (type 2 history) |
+| `fct_lane_closures` | lane closure, with its final known state |
+| `forecast_vs_actual` | pass and day: hit, miss, false alarm or correct quiet day |
+| `pass_status` | pass, with its worst current status and snow in the next 24 hours |
+
+## Design choices
+
+- **Raw files are never changed.** Any day can be rebuilt from them, and rebuilding it replaces that day instead of adding duplicates.
+- **Gaps stay visible.** If collection stops for more than 30 minutes, an episode ends at its last sighting and a new one starts afterwards.
+- **Change times come from Caltrans** when they fall between two snapshots, which is more precise than the polling time.
+- **The forecast call is simple.** An inch or more of snow, forecast before midnight, counts as predicting chain controls. Change `snow_threshold_in` in `dbt/dbt_project.yml`.
+- **A point closed all day is left out of the scoring**, because it is usually a seasonal gate. A storm that shuts a point for a full day is left out too.
+- **DuckDB allows one writer,** so Dagster runs one job at a time.
+
+## Tests
+
+```
+pytest
+ruff check .
+cd collector
+npm test
+```
+
+`pytest` runs the whole pipeline on the made-up storm and takes a minute or two. GitHub Actions runs all of these on each pull request.
+
+## Settings
+
+`config/feeds.json` holds the Caltrans districts and the passes, and the collectors read it directly. If you change the passes, make the same change in `dbt/seeds/passes.csv`; a test checks that they match. The weather service sometimes redraws its forecast grid. To look up a pass again, open `https://api.weather.gov/points/<latitude>,<longitude>`.
+
+## Data
+
+Road data is from [Caltrans](https://cwwp2.dot.ca.gov/) and forecasts are from the [National Weather Service](https://www.weather.gov/documentation/services-web-api). This is not for travel decisions. Check [QuickMap](https://quickmap.dot.ca.gov/) before driving.

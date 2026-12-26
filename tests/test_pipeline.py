@@ -1,0 +1,108 @@
+"""Run the fictional storm through every asset, then check the answers."""
+
+import json
+
+import dagster as dg
+import duckdb
+import pytest
+
+from winter_roads.raw_store import LocalStore
+from winter_roads.sample import DAYS, write_sample
+
+
+@pytest.fixture(scope="module")
+def pipeline(tmp_path_factory):
+    root = tmp_path_factory.mktemp("data")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("WINTER_ROADS_DATA_DIR", str(root))
+        patch.delenv("R2_BUCKET", raising=False)
+        store = LocalStore(root)
+        write_sample(store)
+        # A truncated download must not stop the day from loading.
+        store.write("raw/chain_controls/dt=2026-12-01/d03/20261201T000500Z.json.gz", b'{"data": [')
+
+        from winter_roads import definitions
+
+        job = definitions.defs.get_job_def("refresh")
+        for day in DAYS:
+            assert job.execute_in_process(partition_key=day).success
+        yield root, definitions, job
+
+
+def query(root, sql):
+    with duckdb.connect(str(root / "winter_roads.duckdb"), read_only=True) as connection:
+        return connection.execute(sql).fetchall()
+
+
+def test_storm_becomes_episodes(pipeline):
+    root, _, _ = pipeline
+    rows = query(
+        root,
+        """
+        select status, strftime(timezone('America/Los_Angeles', started_at), '%d %H:%M')
+        from fct_chain_control_episodes
+        where point_id = 'SAMPLE-DONNER' and not starts_after_gap
+        order by started_at
+        """,
+    )
+    assert rows[1:] == [
+        ("R-1", "02 09:12"),
+        ("R-2", "02 11:47"),
+        ("HT", "02 16:05"),
+        ("R-2", "02 18:31"),
+        ("R-0", "03 05:20"),
+    ]
+
+
+def test_forecast_is_scored(pipeline):
+    root, _, _ = pipeline
+    rows = query(
+        root,
+        "select pass_id, outcome from forecast_vs_actual where report_date = '2026-12-02'",
+    )
+    outcomes = dict(rows)
+    assert outcomes["donner"] == outcomes["echo"] == "hit"
+    assert outcomes["conway"] == "miss"
+    assert outcomes["carson"] == "false alarm"
+    # A seasonal gate that is shut all day is not a storm.
+    assert outcomes["ebbetts"] == "correct quiet day"
+
+
+def test_lane_closure_states(pipeline):
+    root, _, _ = pipeline
+    rows = query(root, "select closure_id, state, start_delay_minutes from fct_lane_closures")
+    assert sorted(rows) == [("CANCELLED", "cancelled", None), ("FINISHED", "finished", 25)]
+
+
+def test_replaying_a_day_changes_nothing(pipeline):
+    root, _, job = pipeline
+    counts = """
+        select (select count(*) from stg_chain_controls),
+            (select count(*) from fct_chain_control_episodes)
+    """
+    before = query(root, counts)
+    assert job.execute_in_process(partition_key="2026-12-02").success
+    assert query(root, counts) == before
+
+
+def test_report_for_website(pipeline):
+    root, _, _ = pipeline
+    report = json.loads((root / "exports" / "pass_report.json").read_text())
+    assert len(report["passes"]) == 8
+    ebbetts = next(p for p in report["passes"] if p["pass_id"] == "ebbetts")
+    assert ebbetts["category"] == "closed"
+    # Collection stopped for two hours after this change, which must not reset it.
+    donner = next(p for p in report["passes"] if p["pass_id"] == "donner")
+    assert donner["since"] == "2026-12-03T13:20:00+00:00"
+
+
+def test_sensor_only_reruns_days_with_new_files(pipeline):
+    root, definitions, _ = pipeline
+    first = definitions.new_raw_files(dg.build_sensor_context())
+    assert [r.partition_key for r in first.run_requests] == DAYS
+    second = definitions.new_raw_files(dg.build_sensor_context(cursor=first.cursor))
+    assert isinstance(second, dg.SkipReason)
+
+    LocalStore(root).write("raw/weather/dt=2026-12-04/donner/20261204T115500Z.json.gz", b"{}")
+    third = definitions.new_raw_files(dg.build_sensor_context(cursor=first.cursor))
+    assert [r.partition_key for r in third.run_requests] == ["2026-12-04"]

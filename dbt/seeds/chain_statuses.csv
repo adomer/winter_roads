@@ -1,0 +1,20 @@
+status,category,severity,meaning
+R-0,open,0,No chain controls
+W,open,1,No restrictions; watch for snow
+NOT REPORTED,unknown,0,Condition not reported
+MIN,trucks,2,Minimum truck chain requirements
+MAX,trucks,2,Maximum truck chain requirements
+TS,trucks,2,Trucks being screened for chains
+TTS,trucks,3,Single-axle trucks with a trailer turned around
+TTSD,trucks,3,Single-axle trucks with doubles turned around
+TTA,trucks,3,All truck and trailer combinations turned around
+TH,trucks,3,All truck and trailer combinations held
+R-1 MODIFIED,trucks,3,Chains or snow tires for trucks and vehicles with trailers
+R-1,chains,4,Chains or snow tires required
+R-2,chains,5,Chains required except 4WD or AWD with snow tires
+R-3,chains,6,Chains required on every vehicle
+VM,held,7,Vehicles metered at the checkpoint
+ESC,held,7,Traffic escorted by highway patrol
+HT,held,8,All traffic held
+RC,closed,9,Closed to traffic
+ROAD CLOSED,closed,9,Closed to traffic

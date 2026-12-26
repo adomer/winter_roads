@@ -1,0 +1,37 @@
+name: winter_roads
+version: "1.0"
+profile: winter_roads
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+vars:
+  # UTC day to rebuild in the incremental models. Null means every day.
+  dt: null
+  # Inches of day-ahead snow that count as "the forecast called for chains".
+  snow_threshold_in: 1.0
+  # Chain control points within this distance, on the same route, belong to a pass.
+  pass_radius_km: 25
+  # A longer silence than this is a hole in our data, not a steady status.
+  gap_minutes: 30
+
+models:
+  winter_roads:
+    staging:
+      +materialized: incremental
+      +incremental_strategy: delete+insert
+      +unique_key: dt
+      +on_schema_change: fail
+      +tags: ["daily"]
+    intermediate:
+      +materialized: table
+    marts:
+      +materialized: table
+
+seeds:
+  winter_roads:
+    # Built with the daily models, because their tests look codes up here.
+    +tags: ["daily"]
+    chain_statuses:
+      +column_types: { status: varchar, category: varchar, severity: integer }

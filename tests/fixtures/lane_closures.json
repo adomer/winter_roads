@@ -1,0 +1,99 @@
+{
+  "data": [
+    {
+      "lcs": {
+        "index": "C5BB-0001-2026-12-28-21:01:00",
+        "recordTimestamp": {
+          "recordDate": "2026-12-25",
+          "recordEpoch": "1798244882",
+          "recordTime": "16:28:02"
+        },
+        "location": {
+          "travelFlowDirection": "North",
+          "begin": {
+            "beginAlignment": "",
+            "beginCounty": "Sacramento",
+            "beginDirection": "North",
+            "beginDistrict": "3",
+            "beginElevation": "29",
+            "beginFreeFormDescription": "",
+            "beginLatitude": "38.525371",
+            "beginLocationName": "Route 5",
+            "beginLongitude": "-121.521261",
+            "beginMilepost": "514.382",
+            "beginNearbyPlace": "Sacramento",
+            "beginPostmile": "19.304",
+            "beginPostmilePrefix": "",
+            "beginRoute": "I-5",
+            "beginRouteSuffix": ""
+          },
+          "end": {
+            "endAlignment": "",
+            "endCounty": "Sacramento",
+            "endDirection": "East",
+            "endDistrict": "3",
+            "endElevation": "29",
+            "endFreeFormDescription": "",
+            "endLatitude": "38.525371",
+            "endLocationName": "Seamas Ave",
+            "endLongitude": "-121.521261",
+            "endMilepost": "514.382",
+            "endNearbyPlace": "Sacramento",
+            "endPostmile": "19.304",
+            "endPostmilePrefix": "",
+            "endRoute": "I-5",
+            "endRouteSuffix": ""
+          }
+        },
+        "closure": {
+          "closureID": "C5BB",
+          "logNumber": "1",
+          "closureTimestamp": {
+            "closureRequestDate": "2026-12-21",
+            "closureRequestEpoch": "1797901414",
+            "closureRequestTime": "17:03:34",
+            "closureStartDate": "2026-12-28",
+            "closureStartEpoch": "1798520460",
+            "closureStartTime": "21:01:00",
+            "closureEndDate": "2026-12-29",
+            "closureEndEpoch": "1798549140",
+            "closureEndTime": "04:59:00",
+            "isClosureEndIndefinite": "false"
+          },
+          "facility": "Off Ramp",
+          "typeOfClosure": "Lane",
+          "typeOfWork": "Utility Work",
+          "durationOfClosure": "Standard",
+          "estimatedDelay": "Not Reported",
+          "lanesClosed": "RShoulder",
+          "totalExistingLanes": "2",
+          "isCHINReportable": "false",
+          "code1022": {
+            "code1022Timestamp": {
+              "code1022Date": "",
+              "code1022Epoch": "",
+              "code1022Time": ""
+            },
+            "isCode1022": "false"
+          },
+          "code1097": {
+            "code1097Timestamp": {
+              "code1097Date": "",
+              "code1097Epoch": "",
+              "code1097Time": ""
+            },
+            "isCode1097": "false"
+          },
+          "code1098": {
+            "code1098Timestamp": {
+              "code1098Date": "",
+              "code1098Epoch": "",
+              "code1098Time": ""
+            },
+            "isCode1098": "false"
+          }
+        }
+      }
+    }
+  ]
+}

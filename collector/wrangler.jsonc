@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "winter-roads-collector",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  // One feed per run keeps each run inside the free plan's CPU limit.
+  "triggers": { "crons": ["* * * * *"] },
+  "r2_buckets": [{ "binding": "RAW", "bucket_name": "winter-roads-raw" }],
+  // The National Weather Service asks callers to identify themselves.
+  // Add your public repo URL here once it exists.
+  "vars": { "USER_AGENT": "winter-roads-pipeline/0.1" },
+  "observability": { "enabled": true }
+}

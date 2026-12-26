@@ -1,0 +1,30 @@
+models:
+  - name: stg_chain_controls
+    description: Every chain control point at every collection time.
+    columns:
+      - name: point_id
+        data_tests: [not_null]
+      - name: observed_at
+        data_tests: [not_null]
+      - name: status
+        data_tests:
+          - not_null
+          - relationships:
+              name: chain_status_is_known
+              description: Warns when Caltrans uses a code that chain_statuses.csv lacks.
+              arguments: { to: ref('chain_statuses'), field: status }
+              config: { severity: warn }
+  - name: stg_lane_closures
+    description: The last known state of each lane closure on each day.
+    columns:
+      - name: closure_key
+        data_tests: [not_null]
+  - name: stg_weather
+    description: Hourly National Weather Service forecasts, one copy per issue per day.
+    columns:
+      - name: pass_id
+        data_tests:
+          - not_null
+          - relationships: { arguments: { to: ref('passes'), field: pass_id } }
+      - name: valid_hour
+        data_tests: [not_null]
