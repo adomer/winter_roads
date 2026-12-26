@@ -1,7 +1,7 @@
 pass_id,pass_name,route,latitude,longitude,radius_km
 donner,Donner Summit,I-80,39.3426,-120.3387,20
 echo,Echo Summit,US-50,38.8131,-120.0297,20
-luther,Luther Pass,SR-89,38.7879,-119.9397,20
+luther,Luther Pass,SR-89,38.7879,-119.9397,18
 carson,Carson Pass,SR-88,38.6938,-119.9888,20
 ebbetts,Ebbetts Pass,SR-4,38.5446,-119.8114,20
 sonora,Sonora Pass,SR-108,38.3279,-119.6373,33
