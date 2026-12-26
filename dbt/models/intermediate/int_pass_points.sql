@@ -1,4 +1,5 @@
 -- Match each chain control point to the nearest pass on the same route.
+-- Sonora Pass has a wider radius_km because its western winter gate is 32.6 km away.
 with points as (
     select point_id, route, latitude, longitude
     from {{ ref('dim_chain_control_points') }}
@@ -9,6 +10,7 @@ distances as (
     select
         points.point_id,
         passes.pass_id,
+        passes.radius_km,
         2 * 6371 * asin(sqrt(
             pow(sin(radians(points.latitude - passes.latitude) / 2), 2)
             + cos(radians(points.latitude)) * cos(radians(passes.latitude))
@@ -20,5 +22,5 @@ distances as (
 
 select point_id, pass_id, distance_km
 from distances
-where distance_km <= {{ var('pass_radius_km') }}
+where distance_km <= radius_km
 qualify row_number() over (partition by point_id order by distance_km, pass_id) = 1

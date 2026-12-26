@@ -4,10 +4,10 @@
     { "id": "donner", "name": "Donner Summit", "route": "I-80", "latitude": 39.3426, "longitude": -120.3387, "grid": "STO/87,94" },
     { "id": "echo", "name": "Echo Summit", "route": "US-50", "latitude": 38.8131, "longitude": -120.0297, "grid": "STO/94,69" },
     { "id": "luther", "name": "Luther Pass", "route": "SR-89", "latitude": 38.7879, "longitude": -119.9397, "grid": "REV/34,74" },
-    { "id": "carson", "name": "Carson Pass", "route": "SR-88", "latitude": 38.7065, "longitude": -120.043, "grid": "STO/92,64" },
-    { "id": "ebbetts", "name": "Ebbetts Pass", "route": "SR-4", "latitude": 38.4814, "longitude": -119.9942, "grid": "STO/92,54" },
-    { "id": "sonora", "name": "Sonora Pass", "route": "SR-108", "latitude": 38.3223, "longitude": -119.9253, "grid": "STO/93,46" },
-    { "id": "conway", "name": "Conway Summit", "route": "US-395", "latitude": 38.108, "longitude": -119.1774, "grid": "REV/55,39" },
+    { "id": "carson", "name": "Carson Pass", "route": "SR-88", "latitude": 38.6938, "longitude": -119.9888, "grid": "STO/94,63" },
+    { "id": "ebbetts", "name": "Ebbetts Pass", "route": "SR-4", "latitude": 38.5446, "longitude": -119.8114, "grid": "STO/99,56" },
+    { "id": "sonora", "name": "Sonora Pass", "route": "SR-108", "latitude": 38.3279, "longitude": -119.6373, "grid": "REV/41,52" },
+    { "id": "conway", "name": "Conway Summit", "route": "US-395", "latitude": 38.0885, "longitude": -119.181, "grid": "REV/55,38" },
     { "id": "crestview", "name": "Crestview", "route": "US-395", "latitude": 37.7507, "longitude": -118.983, "grid": "REV/59,22" }
   ]
 }

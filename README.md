@@ -97,7 +97,7 @@ npm test
 
 ## Settings
 
-`config/feeds.json` holds the Caltrans districts and the passes, and the collectors read it directly. If you change the passes, make the same change in `dbt/seeds/passes.csv`; a test checks that they match. The weather service sometimes redraws its forecast grid. To look up a pass again, open `https://api.weather.gov/points/<latitude>,<longitude>`.
+`config/feeds.json` holds the Caltrans districts and the passes, and the collectors read it directly. If you change the passes, make the same change in `dbt/seeds/passes.csv`; a test checks that they match. `radius_km` in that file sets how far from the summit a chain control point can be and still count towards the pass. The weather service sometimes redraws its forecast grid. To look up a pass again, open `https://api.weather.gov/points/<latitude>,<longitude>`.
 
 ## Data
 

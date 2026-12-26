@@ -11,8 +11,6 @@ vars:
   dt: null
   # Inches of day-ahead snow that count as "the forecast called for chains".
   snow_threshold_in: 1.0
-  # Chain control points within this distance, on the same route, belong to a pass.
-  pass_radius_km: 25
   # A longer silence than this is a hole in our data, not a steady status.
   gap_minutes: 30
 
