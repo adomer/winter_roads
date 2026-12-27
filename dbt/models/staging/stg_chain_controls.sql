@@ -2,6 +2,7 @@ select
     dt,
     point_id,
     observed_at,
+    published_at,
     status_changed_at,
     in_service,
     status,

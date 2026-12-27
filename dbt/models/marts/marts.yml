@@ -45,9 +45,9 @@ unit_tests:
     given:
       - input: ref('stg_chain_controls')
         rows:
-          - { point_id: A, observed_at: "2026-12-25 10:00:00+00", status: R-0, status_changed_at: "2026-12-25 08:00:00+00" }
-          - { point_id: A, observed_at: "2026-12-25 10:05:00+00", status: R-2, status_changed_at: "2026-12-25 10:03:00+00" }
-          - { point_id: A, observed_at: "2026-12-25 10:10:00+00", status: R-2, status_changed_at: "2026-12-25 10:03:00+00" }
+          - { point_id: A, observed_at: "2026-12-25 10:00:00+00", published_at: "2026-12-25 10:00:00+00", status: R-0, status_changed_at: "2026-12-25 08:00:00+00" }
+          - { point_id: A, observed_at: "2026-12-25 10:05:00+00", published_at: "2026-12-25 10:05:00+00", status: R-2, status_changed_at: "2026-12-25 10:03:00+00" }
+          - { point_id: A, observed_at: "2026-12-25 10:10:00+00", published_at: "2026-12-25 10:10:00+00", status: R-2, status_changed_at: "2026-12-25 10:03:00+00" }
       - input: ref('chain_statuses')
         rows:
           - { status: R-0, category: open, severity: 0 }
@@ -63,9 +63,9 @@ unit_tests:
     given:
       - input: ref('stg_chain_controls')
         rows:
-          - { point_id: A, observed_at: "2026-12-25 10:00:00+00", status: R-2, status_changed_at: "2026-12-25 10:00:00+00" }
-          - { point_id: A, observed_at: "2026-12-25 10:05:00+00", status: R-2, status_changed_at: "2026-12-25 10:00:00+00" }
-          - { point_id: A, observed_at: "2026-12-25 14:00:00+00", status: R-2, status_changed_at: "2026-12-25 10:00:00+00" }
+          - { point_id: A, observed_at: "2026-12-25 10:00:00+00", published_at: "2026-12-25 10:00:00+00", status: R-2, status_changed_at: "2026-12-25 10:00:00+00" }
+          - { point_id: A, observed_at: "2026-12-25 10:05:00+00", published_at: "2026-12-25 10:05:00+00", status: R-2, status_changed_at: "2026-12-25 10:00:00+00" }
+          - { point_id: A, observed_at: "2026-12-25 14:00:00+00", published_at: "2026-12-25 14:00:00+00", status: R-2, status_changed_at: "2026-12-25 10:00:00+00" }
       - input: ref('chain_statuses')
         rows:
           - { status: R-2, category: chains, severity: 5 }
@@ -73,3 +73,25 @@ unit_tests:
       rows:
         - { started_at: "2026-12-25 10:00:00+00", ended_at: "2026-12-25 10:05:00+00", ends_in_gap: true, starts_after_gap: false, duration_minutes: 5 }
         - { started_at: "2026-12-25 14:00:00+00", ended_at: null, ends_in_gap: false, starts_after_gap: true, duration_minutes: 0 }
+
+  - name: episodes_allow_for_feed_delay
+    description: A file is a minute or two old when collected, so a change can predate our last look.
+    model: fct_chain_control_episodes
+    given:
+      - input: ref('stg_chain_controls')
+        rows:
+          - { point_id: A, observed_at: "2026-12-25 10:00:00+00", published_at: "2026-12-25 09:58:00+00", status: R-0, status_changed_at: "2026-11-20 08:00:00+00" }
+          - { point_id: A, observed_at: "2026-12-25 10:05:00+00", published_at: "2026-12-25 10:03:00+00", status: R-0, status_changed_at: "2026-11-20 08:00:00+00" }
+          - { point_id: A, observed_at: "2026-12-25 10:10:00+00", published_at: "2026-12-25 10:08:00+00", status: R-2, status_changed_at: "2026-12-25 10:04:00+00" }
+          - { point_id: A, observed_at: "2026-12-25 10:15:00+00", published_at: "2026-12-25 10:13:00+00", status: R-0, status_changed_at: "2026-12-25 09:00:00+00" }
+      - input: ref('chain_statuses')
+        rows:
+          - { status: R-0, category: open, severity: 0 }
+          - { status: R-2, category: chains, severity: 5 }
+    expect:
+      rows:
+        # The first episode keeps the Caltrans date, even after several snapshots.
+        - { status: R-0, started_at: "2026-11-20 08:00:00+00", ended_at: "2026-12-25 10:04:00+00" }
+        - { status: R-2, started_at: "2026-12-25 10:04:00+00", ended_at: "2026-12-25 10:15:00+00" }
+        # A change time older than the last file cannot be right, so use the first sighting.
+        - { status: R-0, started_at: "2026-12-25 10:15:00+00", ended_at: null }

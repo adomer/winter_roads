@@ -6,6 +6,8 @@ with observations as (
         status,
         status_changed_at,
         lag(observed_at) over (partition by point_id order by observed_at) as previous_at,
+        lag(published_at) over (partition by point_id order by observed_at)
+            as previous_published_at,
         lag(status) over (partition by point_id order by observed_at) as previous_status
     from {{ ref('stg_chain_controls') }}
 ),
@@ -36,7 +38,8 @@ episodes as (
         min(observed_at) as first_observed_at,
         max(observed_at) as last_observed_at,
         arg_min(status_changed_at, observed_at) as reported_change_at,
-        arg_min(previous_at, observed_at) as previous_observed_at,
+        -- arg_min would skip the null that marks a point's very first snapshot.
+        arg_min_null(previous_published_at, observed_at) as previous_published_at,
         arg_min(follows_gap, observed_at) as starts_after_gap,
         count(*) as observations
     from numbered
@@ -47,10 +50,10 @@ started as (
     select
         *,
         -- Caltrans reports when the status changed, which beats our polling time,
-        -- provided it falls between our last two looks.
+        -- provided it is later than the last file that still showed the old status.
         case
             when reported_change_at <= first_observed_at
-                and (previous_observed_at is null or reported_change_at > previous_observed_at)
+                and (previous_published_at is null or reported_change_at > previous_published_at)
                 then reported_change_at
             else first_observed_at
         end as started_at

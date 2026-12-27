@@ -45,7 +45,8 @@ def test_storm_becomes_episodes(pipeline):
         order by started_at
         """,
     )
-    assert rows[1:] == [
+    assert rows == [
+        ("R-0", "20 12:00"),  # in November, long before the first snapshot
         ("R-1", "02 09:12"),
         ("R-2", "02 11:47"),
         ("HT", "02 16:05"),
