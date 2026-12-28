@@ -51,8 +51,9 @@ select
         else 'scheduled'
     end                                                  as state,
     -- Caltrans also marks closed ramps and rest areas as full closures.
-    closure_type = 'Full'
-        and facility in ('Mainline', 'Conventional Hwy') as closes_road,
+    coalesce(
+        closure_type = 'Full' and facility in ('Mainline', 'Conventional Hwy'), false
+    )                                                    as closes_road,
     -- Null until crews report that the closure is in place.
     date_diff('minute', scheduled_start_at, in_place_at) as start_delay_minutes
 from latest
