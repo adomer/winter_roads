@@ -25,6 +25,12 @@ models:
         data_tests:
           - accepted_values:
               arguments: { values: [scheduled, in place, finished, cancelled] }
+      - name: pass_id
+        description: The nearest pass on the same route, if either end is within its radius_km.
+        data_tests:
+          - relationships: { arguments: { to: ref('passes'), field: pass_id } }
+      - name: closes_road
+        description: True when the road itself is fully closed, not a ramp or a rest area.
   - name: forecast_vs_actual
     description: Day-ahead snow forecast against chain controls, per pass per Pacific day.
     data_tests:
@@ -42,6 +48,30 @@ models:
         data_tests: [unique, not_null]
 
 unit_tests:
+  - name: closures_match_the_nearest_pass
+    description: Either end can be near the pass, but the route must be the same.
+    model: fct_lane_closures
+    given:
+      - input: ref('stg_lane_closures')
+        rows:
+          - { closure_key: starts near, dt: "2026-12-25", route: SR-1, latitude: 39.0, longitude: -120.0, end_latitude: 40.0, end_longitude: -120.0, closure_type: Full, facility: Conventional Hwy }
+          - { closure_key: ends near, dt: "2026-12-25", route: SR-1, latitude: 40.0, longitude: -120.0, end_latitude: 39.0, end_longitude: -120.0, closure_type: Lane, facility: Mainline }
+          - { closure_key: between two, dt: "2026-12-25", route: SR-1, latitude: 39.06, longitude: -120.0, end_latitude: 39.06, end_longitude: -120.0, closure_type: Full, facility: Rest Area }
+          - { closure_key: too far, dt: "2026-12-25", route: SR-1, latitude: 40.0, longitude: -120.0, end_latitude: 40.0, end_longitude: -120.0, closure_type: Full, facility: Mainline }
+          - { closure_key: other route, dt: "2026-12-25", route: SR-2, latitude: 39.0, longitude: -120.0, end_latitude: 39.0, end_longitude: -120.0, closure_type: Full, facility: Off Ramp }
+      - input: ref('passes')
+        rows:
+          - { pass_id: south, route: SR-1, latitude: 39.0, longitude: -120.0, radius_km: 20 }
+          - { pass_id: north, route: SR-1, latitude: 39.1, longitude: -120.0, radius_km: 20 }
+    expect:
+      rows:
+        - { closure_key: starts near, pass_id: south, is_full_closure: true, closes_road: true }
+        - { closure_key: ends near, pass_id: south, is_full_closure: false, closes_road: false }
+        # Within the radius of both passes, but closer to the north one.
+        - { closure_key: between two, pass_id: north, is_full_closure: true, closes_road: false }
+        - { closure_key: too far, pass_id: null, is_full_closure: true, closes_road: true }
+        - { closure_key: other route, pass_id: null, is_full_closure: true, closes_road: false }
+
   - name: episodes_use_caltrans_change_time
     description: A status change starts when Caltrans says it did, not when we polled.
     model: fct_chain_control_episodes

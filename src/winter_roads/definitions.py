@@ -86,6 +86,11 @@ def collector_is_running() -> dg.AssetCheckResult:
     )
 
 
+# Run a test only once every table it reads has been built. By default dbt runs it as soon
+# as the first one is, which can be a step too early.
+READY_TESTS = ["--indirect-selection", "buildable"]
+
+
 class Translator(DagsterDbtTranslator):
     def get_asset_key(self, props):
         if props["resource_type"] == "source":
@@ -106,7 +111,7 @@ class Translator(DagsterDbtTranslator):
 def dbt_daily(context: dg.AssetExecutionContext, dbt: DbtCliResource) -> Iterator:
     """Incremental models: replace only the day being run."""
     dates = json.dumps({"dt": context.partition_key})
-    yield from dbt.cli(["build", "--vars", dates], context=context).stream()
+    yield from dbt.cli(["build", *READY_TESTS, "--vars", dates], context=context).stream()
 
 
 @dbt_assets(
@@ -117,7 +122,7 @@ def dbt_daily(context: dg.AssetExecutionContext, dbt: DbtCliResource) -> Iterato
 )
 def dbt_history(context: dg.AssetExecutionContext, dbt: DbtCliResource) -> Iterator:
     """Models that need the whole history, such as closure episodes."""
-    yield from dbt.cli(["build"], context=context).stream()
+    yield from dbt.cli(["build", *READY_TESTS], context=context).stream()
 
 
 @dg.asset(

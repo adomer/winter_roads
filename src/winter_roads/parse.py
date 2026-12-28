@@ -59,6 +59,8 @@ LANE_CLOSURES = pa.schema(
         ("end_location", pa.string()),
         ("latitude", pa.float64()),
         ("longitude", pa.float64()),
+        ("end_latitude", pa.float64()),
+        ("end_longitude", pa.float64()),
         ("raw_key", pa.string()),
     ]
 )
@@ -203,6 +205,8 @@ def parse_lane_closures(doc: dict, scope: str, observed_at: datetime, key: str) 
                 "end_location": clean_location(end["endLocationName"]),
                 "latitude": _number(begin["beginLatitude"]),
                 "longitude": _number(begin["beginLongitude"]),
+                "end_latitude": _number(end["endLatitude"]),
+                "end_longitude": _number(end["endLongitude"]),
                 "raw_key": key,
             }
         )

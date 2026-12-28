@@ -78,7 +78,7 @@ It checks the token, then saves it in Windows Credential Manager (or the equival
 | --- | --- |
 | `fct_chain_control_episodes` | unbroken stretch of one status at one point |
 | `dim_chain_control_points` | version of a point's details (type 2 history) |
-| `fct_lane_closures` | lane closure, with its final known state |
+| `fct_lane_closures` | lane closure, with its final known state and its pass, if it is near one |
 | `forecast_vs_actual` | pass and day: hit, miss, false alarm or correct quiet day |
 | `pass_status` | pass, with its worst current status and snow in the next 24 hours |
 
@@ -88,15 +88,10 @@ The seeds and the tables dbt builds from the staging models, with their main col
 
 ```mermaid
 erDiagram
-    fct_lane_closures {
-        varchar closure_key PK
-        varchar state
-        timestamptz in_place_at
-    }
-
     passes ||--o{ int_pass_points : "pass_id"
     passes ||--o| pass_status : "pass_id"
     passes ||--o{ forecast_vs_actual : "pass_id"
+    passes |o--o{ fct_lane_closures : "pass_id"
     int_pass_points |o--|{ dim_chain_control_points : "point_id"
     dim_chain_control_points }|--|{ fct_chain_control_episodes : "point_id"
     chain_statuses |o--o{ fct_chain_control_episodes : "status"
@@ -146,10 +141,17 @@ erDiagram
         timestamptz since
         double snow_next_24h_in
     }
+    fct_lane_closures {
+        varchar closure_key PK
+        varchar pass_id FK
+        varchar state
+        boolean closes_road
+        timestamptz in_place_at
+    }
 ```
 
 - `point_id` repeats in `dim_chain_control_points`, once per version. Filter on `is_current` for the latest details.
-- `fct_lane_closures` stands alone, because lane closures are not matched to passes.
+- `pass_id` is empty in `fct_lane_closures` for closures that are not near a pass, which is most of them.
 
 ## Design choices
 
@@ -174,7 +176,7 @@ npm test
 
 ## Settings
 
-`config/feeds.json` holds the Caltrans districts and the passes, and the collectors read it directly. If you change the passes, make the same change in `dbt/seeds/passes.csv`; a test checks that they match. `radius_km` in that file sets how far from the summit a chain control point can be and still count towards the pass. The weather service sometimes redraws its forecast grid. To look up a pass again, open `https://api.weather.gov/points/<latitude>,<longitude>`.
+`config/feeds.json` holds the Caltrans districts and the passes, and the collectors read it directly. If you change the passes, make the same change in `dbt/seeds/passes.csv`; a test checks that they match. `radius_km` in that file sets how far from the summit a chain control point or lane closure can be and still count towards the pass. The weather service sometimes redraws its forecast grid. To look up a pass again, open `https://api.weather.gov/points/<latitude>,<longitude>`.
 
 ## Data
 

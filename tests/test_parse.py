@@ -32,6 +32,7 @@ def test_lane_closure():
     assert row["in_place_at"] is None
     assert row["estimated_delay"] is None
     assert row["route"] == "I-5"
+    assert (row["end_latitude"], row["end_longitude"]) == (38.525371, -121.521261)
 
 
 def test_weather_totals_are_spread_and_readings_are_repeated():

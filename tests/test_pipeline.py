@@ -71,8 +71,13 @@ def test_forecast_is_scored(pipeline):
 
 def test_lane_closure_states(pipeline):
     root, _, _ = pipeline
-    rows = query(root, "select closure_id, state, start_delay_minutes from fct_lane_closures")
-    assert sorted(rows) == [("CANCELLED", "cancelled", None), ("FINISHED", "finished", 25)]
+    rows = query(
+        root, "select closure_id, state, start_delay_minutes, pass_id from fct_lane_closures"
+    )
+    assert sorted(rows) == [
+        ("CANCELLED", "cancelled", None, "donner"),
+        ("FINISHED", "finished", 25, "donner"),
+    ]
 
 
 def test_replaying_a_day_changes_nothing(pipeline):
