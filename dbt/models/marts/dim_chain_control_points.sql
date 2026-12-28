@@ -8,9 +8,9 @@ with observations as (
             nearby_place, postmile, elevation_ft, latitude, longitude
         ) as details_hash
     from {{ ref('stg_chain_controls') }}
-),
+)
 
-changes as (
+, changes as (
     select *
     from observations
     qualify details_hash is distinct from

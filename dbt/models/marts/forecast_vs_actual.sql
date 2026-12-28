@@ -8,9 +8,9 @@ with forecasts as (
         {{ pacific_date('valid_hour') }} as forecast_date
     from {{ ref('stg_weather') }}
     qualify row_number() over (partition by pass_id, issued_at, valid_hour order by dt) = 1
-),
+)
 
-day_ahead as (
+, day_ahead as (
     select
         pass_id,
         forecast_date,
@@ -22,9 +22,9 @@ day_ahead as (
     -- 23 allows for the day the clocks go forward.
     having count(*) >= 23
     qualify row_number() over (partition by pass_id, forecast_date order by issued_at desc) = 1
-),
+)
 
-point_days as (
+, point_days as (
     select
         pass_points.pass_id,
         observations.point_id,
@@ -38,9 +38,9 @@ point_days as (
     inner join {{ ref('int_pass_points') }} as pass_points using (point_id)
     inner join {{ ref('chain_statuses') }} as statuses using (status)
     group by all
-),
+)
 
-actual as (
+, actual as (
     select
         pass_id,
         observed_date,

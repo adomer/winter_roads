@@ -4,9 +4,9 @@ with points as (
     select point_id, route, latitude, longitude
     from {{ ref('dim_chain_control_points') }}
     where is_current
-),
+)
 
-distances as (
+, distances as (
     select
         points.point_id,
         passes.pass_id,

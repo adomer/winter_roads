@@ -10,27 +10,27 @@ with observations as (
             as previous_published_at,
         lag(status) over (partition by point_id order by observed_at) as previous_status
     from {{ ref('stg_chain_controls') }}
-),
+)
 
-flagged as (
+, flagged as (
     select
         *,
         coalesce(
             observed_at - previous_at > interval '{{ var("gap_minutes") }} minutes', false
         ) as follows_gap
     from observations
-),
+)
 
-numbered as (
+, numbered as (
     select
         *,
         -- Start again after a gap too: we cannot say what happened in between.
         sum(case when follows_gap or status is distinct from previous_status then 1 else 0 end)
             over (partition by point_id order by observed_at rows unbounded preceding) as episode
     from flagged
-),
+)
 
-episodes as (
+, episodes as (
     select
         point_id,
         episode,
@@ -44,9 +44,9 @@ episodes as (
         count(*) as observations
     from numbered
     group by point_id, episode
-),
+)
 
-started as (
+, started as (
     select
         *,
         -- Caltrans reports when the status changed, which beats our polling time,
@@ -58,9 +58,9 @@ started as (
             else first_observed_at
         end as started_at
     from episodes
-),
+)
 
-ended as (
+, ended as (
     select
         *,
         lead(started_at) over (partition by point_id order by episode) as next_started_at,

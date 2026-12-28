@@ -3,9 +3,9 @@ with latest as (
     select *
     from {{ ref('stg_lane_closures') }}
     qualify row_number() over (partition by closure_key order by dt desc) = 1
-),
+)
 
-first_seen as (
+, first_seen as (
     select closure_key, min(first_observed_at) as first_observed_at
     from {{ ref('stg_lane_closures') }}
     group by closure_key

@@ -10,23 +10,23 @@ with current_points as (
         on pass_points.point_id = episodes.point_id and episodes.is_current
     inner join {{ ref('dim_chain_control_points') }} as points
         on pass_points.point_id = points.point_id and points.is_current
-),
+)
 
-worst as (
+, worst as (
     select *
     from current_points
     qualify row_number() over (
         partition by pass_id order by severity desc, started_at, point_id
     ) = 1
-),
+)
 
-latest_forecast as (
+, latest_forecast as (
     select *
     from {{ ref('stg_weather') }}
     qualify dense_rank() over (partition by pass_id order by issued_at desc, dt desc) = 1
-),
+)
 
-snow as (
+, snow as (
     select
         latest_forecast.pass_id,
         any_value(latest_forecast.issued_at) as forecast_issued_at,
