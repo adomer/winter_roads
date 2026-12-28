@@ -102,15 +102,20 @@ def test_report_for_website(pipeline):
     assert donner["since"] == "2026-12-03T13:20:00+00:00"
 
 
+def check_for_files(definitions, cursor=None, instance=None):
+    instance = instance or dg.DagsterInstance.ephemeral()
+    return definitions.new_raw_files(dg.build_sensor_context(instance=instance, cursor=cursor))
+
+
 def test_sensor_only_reruns_days_with_new_files(pipeline):
     root, definitions, _ = pipeline
-    first = definitions.new_raw_files(dg.build_sensor_context())
+    first = check_for_files(definitions)
     assert [r.partition_key for r in first.run_requests] == DAYS
-    second = definitions.new_raw_files(dg.build_sensor_context(cursor=first.cursor))
+    second = check_for_files(definitions, first.cursor)
     assert isinstance(second, dg.SkipReason)
 
     LocalStore(root).write("raw/weather/dt=2026-12-04/donner/20261204T115500Z.json.gz", b"{}")
-    third = definitions.new_raw_files(dg.build_sensor_context(cursor=first.cursor))
+    third = check_for_files(definitions, first.cursor)
     assert [r.partition_key for r in third.run_requests] == ["2026-12-04"]
 
 
@@ -124,10 +129,39 @@ def test_sensor_finishes_a_day_that_was_partly_loaded(tmp_path, monkeypatch, pip
         store.write(f"raw/weather/dt=2026-12-{day:02}/donner/{name}", b"{}")
 
     collect(1, 0)
-    first = definitions.new_raw_files(dg.build_sensor_context())
+    first = check_for_files(definitions)
     # Dagster is closed while the rest of day 1 and six more days are collected.
     collect(1, 12)
     for day in range(2, 8):
         collect(day, 0)
-    later = definitions.new_raw_files(dg.build_sensor_context(cursor=first.cursor))
+    later = check_for_files(definitions, first.cursor)
     assert [r.partition_key for r in later.run_requests] == [f"2026-12-0{d}" for d in range(1, 8)]
+
+
+def test_sensor_tries_a_failed_day_three_times(tmp_path, monkeypatch, pipeline):
+    _, definitions, job = pipeline
+    monkeypatch.setenv("WINTER_ROADS_DATA_DIR", str(tmp_path))
+    store = LocalStore(tmp_path)
+    # The only file is unreadable, so the run stops before dbt.
+    store.write("raw/weather/dt=2026-12-01/donner/20261201T000000Z.json.gz", b"{}")
+
+    with dg.DagsterInstance.ephemeral() as instance:
+        cursor, keys = None, []
+        for _ in range(3):
+            result = check_for_files(definitions, cursor, instance)
+            [run] = result.run_requests
+            cursor = result.cursor
+            keys.append(run.run_key)
+            job.execute_in_process(
+                partition_key=run.partition_key,
+                tags=run.tags,
+                instance=instance,
+                raise_on_error=False,
+            )
+        # Dagster ignores a run key that it has seen before.
+        assert len(set(keys)) == 3
+        assert isinstance(check_for_files(definitions, cursor, instance), dg.SkipReason)
+
+        store.write("raw/weather/dt=2026-12-01/donner/20261201T004000Z.json.gz", b"{}")
+        [run] = check_for_files(definitions, cursor, instance).run_requests
+        assert run.partition_key == "2026-12-01"

@@ -17,6 +17,9 @@ from winter_roads.raw_store import RawKey, open_store
 
 STALE_AFTER = timedelta(minutes=30)
 RECENT_DAYS = 3
+MAX_TRIES = 3
+# Marks each run with the number of raw files it was asked to load.
+FILES_TAG = "winter_roads/files"
 
 # dbt reads the same absolute path, wherever Dagster was started from.
 os.environ["WINTER_ROADS_DATA_DIR"] = data_dir().as_posix()
@@ -164,6 +167,27 @@ def pass_report() -> dg.MaterializeResult:
 refresh = dg.define_asset_job("refresh", selection=dg.AssetSelection.all(), partitions_def=daily)
 
 
+def failed_days(instance: dg.DagsterInstance, seen: dict[str, int]) -> dict[str, int]:
+    """Days whose latest run failed, with the number of tries on the same files so far."""
+    latest: dict[str, dg.DagsterRunStatus] = {}
+    tries: dict[str, int] = {}
+    # Newest first. A failed day is asked for again at the next check, so this reaches back
+    # far enough.
+    for run in instance.get_runs(dg.RunsFilter(job_name=refresh.name), limit=200):
+        date = run.tags.get("dagster/partition")
+        if date in seen:
+            latest.setdefault(date, run.status)
+            tries[date] = tries.get(date, 0) + (run.tags.get(FILES_TAG) == str(seen[date]))
+    failed = [d for d, status in latest.items() if status == dg.DagsterRunStatus.FAILURE]
+    return {date: tries[date] for date in sorted(failed)}
+
+
+def request(date: str, files: int, attempt: int = 1) -> dg.RunRequest:
+    return dg.RunRequest(
+        run_key=f"{date}:{files}:{attempt}", partition_key=date, tags={FILES_TAG: str(files)}
+    )
+
+
 @dg.sensor(
     job=refresh,
     minimum_interval_seconds=900,
@@ -174,7 +198,8 @@ def new_raw_files(context: dg.SensorEvaluationContext):
 
     The cursor remembers how many files each day had. Only the newest days, and the last
     few loaded before Dagster was closed, can have gained files. Listing just those and
-    any unseen days keeps R2 listing calls low.
+    any unseen days keeps R2 listing calls low. A failed day is tried up to three times, then
+    waits for new files.
     """
     store = open_store()
     seen: dict[str, int] = json.loads(context.cursor) if context.cursor else {}
@@ -187,8 +212,12 @@ def new_raw_files(context: dg.SensorEvaluationContext):
     for date in to_check:
         count = sum(len(store.keys(source, date)) for source in SOURCES)
         if count != seen.get(date):
-            requests.append(dg.RunRequest(run_key=f"{date}:{count}", partition_key=date))
+            requests.append(request(date, count))
             seen[date] = count
+    asked = {r.partition_key for r in requests}
+    for date, tries in failed_days(context.instance, seen).items():
+        if date not in asked and tries < MAX_TRIES:
+            requests.append(request(date, seen[date], tries + 1))
     if not requests:
         return dg.SkipReason("No new raw files.")
     return dg.SensorResult(run_requests=requests, cursor=json.dumps(seen))
