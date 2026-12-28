@@ -10,7 +10,7 @@ flowchart TD
     dagster["<b>Dagster</b><br>sensor finds new files and loads them by day"]
     lake[("<b>Parquet</b><br>one file per feed per day")]
     dbt["<b>dbt + DuckDB</b><br>episodes, lane closures and forecast scores"]
-    report["<b>pass_report.json</b><br>for the website"]
+    report["<b>pass_report.json</b><br>current pass status and forecast scores"]
 
     feeds --> collector --> r2 --> dagster --> lake --> dbt --> report
 ```
@@ -80,7 +80,7 @@ erDiagram
 - **No dbt snapshots.** Here a "snapshot" is one saved copy of a feed. `dbt snapshot` only records what it sees when it runs, so it would miss changes between runs, and its history can't be rebuilt if it is lost. The collector keeps every copy instead, and the models work out the history from those files, including the Type 2 `dim_chain_control_points`.
 - **Gaps stay visible.** If collection stops for more than 30 minutes, an episode ends at its last sighting and a new one starts afterwards.
 - **Change times come from Caltrans** when they are later than the last file that still showed the old status, which is more precise than the polling time. Otherwise the first sighting is used.
-- **The forecast call is simple.** An inch or more of snow, forecast before midnight, counts as predicting chain controls. The inch is a starting assumption, to be tuned once there is a season of data. Change `snow_threshold_in` in `dbt/dbt_project.yml`.
+- **The forecast call is simple.** An inch or more of snow, forecast before midnight, counts as predicting chain controls. Rules that apply only to trucks do not count as chain controls. The inch is a starting assumption, to be tuned once there is a season of data. Change `snow_threshold_in` in `dbt/dbt_project.yml`.
 - **A point closed all day is left out of the scoring**, because it is usually a seasonal gate. A storm that shuts a point for a full day is left out too.
 - **The collector stays inside Cloudflare's free limits.** It writes at most one file a minute, refuses any file over 40 KB, and stops for good on 1 May 2027 UTC.
 

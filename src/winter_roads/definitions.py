@@ -135,7 +135,7 @@ def dbt_history(context: dg.AssetExecutionContext, dbt: DbtCliResource) -> Itera
     kinds={"python", "json"},
 )
 def pass_report() -> dg.MaterializeResult:
-    """JSON file for the website: conditions now, and how the forecast has done."""
+    """JSON summary: conditions now, and how the forecast has done."""
     path = data_dir() / "exports" / "pass_report.json"
     path.parent.mkdir(parents=True, exist_ok=True)
 

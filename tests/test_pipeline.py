@@ -91,7 +91,7 @@ def test_replaying_a_day_changes_nothing(pipeline):
     assert query(root, counts) == before
 
 
-def test_report_for_website(pipeline):
+def test_pass_report(pipeline):
     root, _, _ = pipeline
     report = json.loads((root / "exports" / "pass_report.json").read_text())
     assert len(report["passes"]) == 8

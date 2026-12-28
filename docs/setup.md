@@ -17,6 +17,17 @@ On macOS or Linux, create the environment with `python3 -m venv .venv` and activ
 
 This invents a storm, runs every step on it, and writes the results to `data_sample/`. No accounts are needed.
 
+To run dbt on its own on this data, stay in the project folder and point dbt at it first. Without the first line, dbt looks for live data in `data/`.
+
+```powershell
+$env:WINTER_ROADS_DATA_DIR = "$PWD\data_sample"
+cd dbt
+dbt debug
+dbt build
+```
+
+On macOS or Linux, the first line is `export WINTER_ROADS_DATA_DIR="$PWD/data_sample"`. Open a new terminal before you work with live data.
+
 ## Run it on live data
 
 ```
@@ -29,9 +40,9 @@ This saves the live feeds to `data/` every five minutes until you stop it. You d
 python -m winter_roads.dev
 ```
 
-Open http://localhost:3000. The sensor looks for new files every 15 minutes. To load a day straight away, open the `refresh` job and materialize that day's partition.
+Open http://localhost:3000. The sensor looks for new files every 15 minutes, and tries a failed day up to three times. To load a day straight away, open the `refresh` job and materialize that day's partition.
 
-To run dbt on its own, activate the environment, go to the folder with `cd dbt`, then use `dbt debug` or `dbt build`. Close Dagster or let its run finish first, because DuckDB allows one writer at a time.
+To run dbt on its own on live data, load at least one day first. Then activate the environment, go to the folder with `cd dbt`, then use `dbt debug` or `dbt build`. Close Dagster or let its run finish first, because DuckDB allows one writer at a time.
 
 ## Put the collector online
 
