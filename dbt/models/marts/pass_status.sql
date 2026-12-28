@@ -29,7 +29,7 @@ with current_points as (
 , snow as (
     select
         latest_forecast.pass_id,
-        any_value(latest_forecast.issued_at) as forecast_issued_at,
+        any_value(latest_forecast.issued_at)                    as forecast_issued_at,
         round(sum(coalesce(latest_forecast.snowfall_in, 0)), 1) as snow_next_24h_in
     from latest_forecast
     inner join worst using (pass_id)
@@ -50,7 +50,7 @@ select
     worst.direction,
     -- Caltrans's own change time still holds when our collection had a gap.
     coalesce(worst.reported_change_at, worst.started_at) as since,
-    worst.last_observed_at as observed_at,
+    worst.last_observed_at                               as observed_at,
     snow.snow_next_24h_in,
     snow.forecast_issued_at
 from {{ ref('passes') }} as passes

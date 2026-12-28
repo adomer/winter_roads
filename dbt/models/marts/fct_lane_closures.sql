@@ -14,14 +14,14 @@ with latest as (
 select
     latest.* exclude (dt, first_observed_at, observed_at),
     first_seen.first_observed_at,
-    latest.observed_at as last_observed_at,
+    latest.observed_at                                   as last_observed_at,
     case
         when cancelled_at is not null then 'cancelled'
         when cleared_at is not null then 'finished'
         when in_place_at is not null then 'in place'
         else 'scheduled'
-    end as state,
-    closure_type = 'Full' as is_full_closure,
+    end                                                  as state,
+    closure_type = 'Full'                                as is_full_closure,
     -- Null until crews report that the closure is in place.
     date_diff('minute', scheduled_start_at, in_place_at) as start_delay_minutes
 from latest

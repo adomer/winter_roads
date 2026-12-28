@@ -5,10 +5,9 @@ with observations as (
         observed_at,
         status,
         status_changed_at,
-        lag(observed_at) over (partition by point_id order by observed_at) as previous_at,
-        lag(published_at) over (partition by point_id order by observed_at)
-            as previous_published_at,
-        lag(status) over (partition by point_id order by observed_at) as previous_status
+        lag(observed_at) over (partition by point_id order by observed_at)  as previous_at,
+        lag(published_at) over (partition by point_id order by observed_at) as previous_published_at,
+        lag(status) over (partition by point_id order by observed_at)       as previous_status
     from {{ ref('stg_chain_controls') }}
 )
 
@@ -34,14 +33,14 @@ with observations as (
     select
         point_id,
         episode,
-        any_value(status) as status,
-        min(observed_at) as first_observed_at,
-        max(observed_at) as last_observed_at,
-        arg_min(status_changed_at, observed_at) as reported_change_at,
+        any_value(status)                                as status,
+        min(observed_at)                                 as first_observed_at,
+        max(observed_at)                                 as last_observed_at,
+        arg_min(status_changed_at, observed_at)          as reported_change_at,
         -- arg_min would skip the null that marks a point's very first snapshot.
         arg_min_null(previous_published_at, observed_at) as previous_published_at,
-        arg_min(follows_gap, observed_at) as starts_after_gap,
-        count(*) as observations
+        arg_min(follows_gap, observed_at)                as starts_after_gap,
+        count(*)                                         as observations
     from numbered
     group by point_id, episode
 )
@@ -63,7 +62,7 @@ with observations as (
 , ended as (
     select
         *,
-        lead(started_at) over (partition by point_id order by episode) as next_started_at,
+        lead(started_at) over (partition by point_id order by episode)       as next_started_at,
         lead(starts_after_gap) over (partition by point_id order by episode) as ends_in_gap
     from started
 )
@@ -72,14 +71,14 @@ select
     md5(point_id || '|' || cast(epoch_us(first_observed_at) as varchar)) as episode_id,
     point_id,
     status,
-    coalesce(statuses.category, 'unknown') as category,
-    coalesce(statuses.severity, 0) as severity,
+    coalesce(statuses.category, 'unknown')                               as category,
+    coalesce(statuses.severity, 0)                                       as severity,
     started_at,
     -- Before a gap, the last sighting is all we can vouch for.
     case when ends_in_gap then last_observed_at else next_started_at end as ended_at,
-    next_started_at is null as is_current,
+    next_started_at is null                                              as is_current,
     starts_after_gap,
-    coalesce(ends_in_gap, false) as ends_in_gap,
+    coalesce(ends_in_gap, false)                                         as ends_in_gap,
     reported_change_at,
     first_observed_at,
     last_observed_at,
@@ -88,6 +87,6 @@ select
         'minute',
         started_at,
         case when ends_in_gap then last_observed_at else coalesce(next_started_at, last_observed_at) end
-    ) as duration_minutes
+    )                                                                    as duration_minutes
 from ended
 left join {{ ref('chain_statuses') }} as statuses using (status)

@@ -18,7 +18,7 @@ with observations as (
 )
 
 select
-    md5(point_id || '|' || cast(epoch_us(observed_at) as varchar)) as point_version_id,
+    md5(point_id || '|' || cast(epoch_us(observed_at) as varchar))              as point_version_id,
     point_id,
     district,
     county,
@@ -30,7 +30,7 @@ select
     elevation_ft,
     latitude,
     longitude,
-    observed_at as valid_from,
-    lead(observed_at) over (partition by point_id order by observed_at) as valid_to,
+    observed_at                                                                 as valid_from,
+    lead(observed_at) over (partition by point_id order by observed_at)         as valid_to,
     lead(observed_at) over (partition by point_id order by observed_at) is null as is_current
 from changes
