@@ -40,23 +40,35 @@ with observations as (
         -- arg_min would skip the null that marks a point's very first snapshot.
         arg_min_null(previous_published_at, observed_at) as previous_published_at,
         arg_min(follows_gap, observed_at)                as starts_after_gap,
+        arg_min_null(previous_at, observed_at)           as previous_at,
         count(*)                                         as observations
     from numbered
     group by point_id, episode
 )
 
-, started as (
+, dated as (
     select
         *,
         -- Caltrans reports when the status changed, which beats our polling time,
         -- provided it is later than the last file that still showed the old status.
+        -- After a gap, the old status lasted at least until our last sighting of it.
         case
             when reported_change_at <= first_observed_at
                 and (previous_published_at is null or reported_change_at > previous_published_at)
-                then reported_change_at
+                then greatest(reported_change_at, case when starts_after_gap then previous_at end)
             else first_observed_at
-        end as started_at
+        end as own_start_at
     from episodes
+)
+
+, started as (
+    select
+        *,
+        -- One wrong change time must not put an episode before the one it follows.
+        max(own_start_at) over (
+            partition by point_id order by episode rows unbounded preceding
+        ) as started_at
+    from dated
 )
 
 , ended as (
