@@ -27,6 +27,9 @@ models:
               arguments: { values: [scheduled, in place, finished, cancelled] }
   - name: forecast_vs_actual
     description: Day-ahead snow forecast against chain controls, per pass per Pacific day.
+    data_tests:
+      - unique_together:
+          arguments: { columns: [pass_id, report_date] }
     columns:
       - name: outcome
         data_tests:

@@ -1,0 +1,11 @@
+seeds:
+  - name: chain_statuses
+    description: What each Caltrans chain control code means, and how severe it is.
+    columns:
+      - name: status
+        data_tests: [unique, not_null]
+  - name: passes
+    description: The mountain passes the project reports on.
+    columns:
+      - name: pass_id
+        data_tests: [unique, not_null]
