@@ -11,11 +11,11 @@ distances as (
         points.point_id,
         passes.pass_id,
         passes.radius_km,
-        2 * 6371 * asin(sqrt(
-            pow(sin(radians(points.latitude - passes.latitude) / 2), 2)
-            + cos(radians(points.latitude)) * cos(radians(passes.latitude))
-            * pow(sin(radians(points.longitude - passes.longitude) / 2), 2)
-        )) as distance_km
+        -- Straight-line distance, not driving distance.
+        {{ dbt_utils.haversine_distance(
+            'points.latitude', 'points.longitude',
+            'passes.latitude', 'passes.longitude', unit='km'
+        ) }} as distance_km
     from points
     inner join {{ ref('passes') }} as passes on points.route = passes.route
 )
