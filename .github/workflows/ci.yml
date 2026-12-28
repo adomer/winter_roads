@@ -1,21 +1,25 @@
 name: CI
- 
+
 on:
   pull_request:
   push:
     branches: [main]
- 
+
 permissions:
   contents: read
- 
+
 jobs:
   pipeline:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: pyproject.toml
       - run: pip install -e ".[dev]"
@@ -23,15 +27,16 @@ jobs:
       - run: ruff format --check .
       # Tests the code on a made-up storm with known answers, plus a few saved real records.
       - run: pytest
- 
+
   collector:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: collector
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
