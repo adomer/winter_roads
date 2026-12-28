@@ -102,6 +102,24 @@ def test_pass_report(pipeline):
     assert donner["since"] == "2026-12-03T13:20:00+00:00"
 
 
+def test_update_loads_only_days_with_new_files(pipeline, capsys):
+    root, definitions, _ = pipeline
+    counts = definitions.days_with_new_files(LocalStore(root), {})
+    assert list(counts) == DAYS
+    record = root / "loaded.json"
+    record.write_text(json.dumps(counts | {DAYS[-1]: 1}))
+
+    from winter_roads import update
+
+    update.main()
+    assert [line for line in capsys.readouterr().out.splitlines() if "Loading" in line] == [
+        f"Loading {DAYS[-1]} ({counts[DAYS[-1]]} files)"
+    ]
+    assert json.loads(record.read_text()) == counts
+    with pytest.raises(SystemExit, match="No new raw files"):
+        update.main()
+
+
 def check_for_files(definitions, cursor=None, instance=None):
     instance = instance or dg.DagsterInstance.ephemeral()
     return definitions.new_raw_files(dg.build_sensor_context(instance=instance, cursor=cursor))

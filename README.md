@@ -86,7 +86,7 @@ erDiagram
 
 ## Setup
 
-[docs/setup.md](docs/setup.md) covers trying the project on made-up data, running it on live data, and putting the collector online.
+[docs/setup.md](docs/setup.md) covers trying the project on made-up data, running it on live data, putting the collector online, and updating it every day on GitHub.
 
 ## Tests
 

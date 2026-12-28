@@ -1,0 +1,81 @@
+name: Daily update
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Early morning, when the day before is complete in Pacific time. December to April.
+    - cron: "17 5 * 1-4,12 *"
+      timezone: America/Los_Angeles
+
+# Two runs at once would each publish a report.
+concurrency: daily-update
+
+permissions: {}
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      # What earlier runs loaded. A change to the code starts again from the raw files in R2.
+      - uses: actions/cache/restore@v6
+        id: cache
+        with:
+          path: |
+            data/lake
+            data/loaded.json
+            data/winter_roads.duckdb
+          key: data-${{ hashFiles('src/**', 'dbt/**', 'config/**', 'pyproject.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: data-${{ hashFiles('src/**', 'dbt/**', 'config/**', 'pyproject.toml') }}-
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e .
+      - run: python -m winter_roads.update
+        timeout-minutes: 160
+        env:
+          R2_BUCKET: winter-roads-raw
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      # Saved even if a day failed or time ran out, so the next run carries on from there.
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: |
+            data/lake
+            data/loaded.json
+            data/winter_roads.duckdb
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: report
+          path: data/exports/pass_report.json
+          retention-days: 7
+
+  # A separate job, so that the code that can write to the repository never sees the R2 login.
+  publish:
+    needs: load
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: report
+      # Replaces the branch each time, so the reports do not pile up in the history.
+      - run: |
+          git init --quiet --initial-branch report
+          git add pass_report.json
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet --message "Update the pass report"
+          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" report
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

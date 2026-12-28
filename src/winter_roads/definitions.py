@@ -13,7 +13,7 @@ from dagster_dbt import DagsterDbtTranslator, DbtCliResource, DbtProject, dbt_as
 
 from winter_roads.config import REPO_ROOT, SOURCES, data_dir
 from winter_roads.lake import load_day
-from winter_roads.raw_store import RawKey, open_store
+from winter_roads.raw_store import RawKey, RawStore, open_store
 
 STALE_AFTER = timedelta(minutes=30)
 RECENT_DAYS = 3
@@ -167,6 +167,20 @@ def pass_report() -> dg.MaterializeResult:
 refresh = dg.define_asset_job("refresh", selection=dg.AssetSelection.all(), partitions_def=daily)
 
 
+def days_with_new_files(store: RawStore, seen: dict[str, int]) -> dict[str, int]:
+    """Days that have more files than when they were last loaded, with their file counts.
+
+    Only the newest days, and the last few loaded before a break, can have gained files.
+    Listing just those and any unseen days keeps R2 listing calls low.
+    """
+    dates = sorted({date for source in SOURCES for date in store.dates(source)})
+    known = set(daily.get_partition_keys())
+    may_have_grown = {*dates[-RECENT_DAYS:], *sorted(seen)[-RECENT_DAYS:]}
+    to_check = [d for d in dates if d in known and (d not in seen or d in may_have_grown)]
+    counts = {d: sum(len(store.keys(source, d)) for source in SOURCES) for d in to_check}
+    return {date: count for date, count in counts.items() if count != seen.get(date)}
+
+
 def failed_days(instance: dg.DagsterInstance, seen: dict[str, int]) -> dict[str, int]:
     """Days whose latest run failed, with the number of tries on the same files so far."""
     latest: dict[str, dg.DagsterRunStatus] = {}
@@ -196,24 +210,13 @@ def request(date: str, files: int, attempt: int = 1) -> dg.RunRequest:
 def new_raw_files(context: dg.SensorEvaluationContext):
     """Run a day again whenever raw files have arrived for it.
 
-    The cursor remembers how many files each day had. Only the newest days, and the last
-    few loaded before Dagster was closed, can have gained files. Listing just those and
-    any unseen days keeps R2 listing calls low. A failed day is tried up to three times, then
-    waits for new files.
+    The cursor remembers how many files each day had. A failed day is tried up to three
+    times, then waits for new files.
     """
-    store = open_store()
     seen: dict[str, int] = json.loads(context.cursor) if context.cursor else {}
-    dates = sorted({date for source in SOURCES for date in store.dates(source)})
-    known = set(daily.get_partition_keys())
-    may_have_grown = {*dates[-RECENT_DAYS:], *sorted(seen)[-RECENT_DAYS:]}
-    to_check = [d for d in dates if d in known and (d not in seen or d in may_have_grown)]
-
-    requests = []
-    for date in to_check:
-        count = sum(len(store.keys(source, date)) for source in SOURCES)
-        if count != seen.get(date):
-            requests.append(request(date, count))
-            seen[date] = count
+    new = days_with_new_files(open_store(), seen)
+    requests = [request(date, count) for date, count in new.items()]
+    seen |= new
     asked = {r.partition_key for r in requests}
     for date, tries in failed_days(context.instance, seen).items():
         if date not in asked and tries < MAX_TRIES:

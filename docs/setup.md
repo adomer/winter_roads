@@ -68,6 +68,24 @@ python -m winter_roads.r2_login
 
 It checks the token, then saves it in Windows Credential Manager (or the equivalent on macOS). The project folder never holds a key. On a server, set the environment variables `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` instead. Set `WINTER_ROADS_LOCAL_ONLY=1` to make Dagster ignore R2 and use only local files.
 
+## Update it every day on GitHub
+
+`.github/workflows/daily.yml` loads the new files every morning at about 5:17 Pacific, from December to April, without your computer being on. It then puts `pass_report.json` on a branch called `report`, which holds only that file. Anyone can read it at:
+
+```
+https://raw.githubusercontent.com/adomer/winter_roads/report/pass_report.json
+```
+
+To set it up:
+
+1. In Cloudflare, create a second R2 API token, with **Object Read only** access to the `winter-roads-raw` bucket alone. A separate token can be cancelled without affecting your computer.
+2. In the GitHub repository, open **Settings > Secrets and variables > Actions** and add three repository secrets: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`.
+3. Open **Actions > Daily update** and choose **Run workflow** to run it for the first time.
+
+GitHub keeps the loaded data between runs in its cache, so each run downloads only the days that have new files. If the cache is lost, or the code or settings change, the next run rebuilds the whole season from R2. Even if that happened on every daily run, it would stay inside R2's free limit on reads.
+
+A run fails if there are no new files, because that means the collector has stopped. GitHub emails you about a failed run, and the last good report stays up. GitHub also turns off a public repository's schedule after 60 days without activity; turn it back on from the same page. When the season is over, turn it off there yourself.
+
 ## Settings
 
 `config/feeds.json` holds the Caltrans districts and the passes, and the collectors read it directly. If you change the passes, make the same change in `dbt/seeds/passes.csv`; a test checks that they match. `radius_km` in that file sets how far from the summit a chain control point or lane closure can be and still count towards the pass. The weather service sometimes redraws its forecast grid. To look up a pass again, open `https://api.weather.gov/points/<latitude>,<longitude>`.
