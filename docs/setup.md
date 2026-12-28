@@ -4,7 +4,7 @@
 
 ## Run it on made-up data
 
-You need Python 3.11, 3.12 or 3.13. From the project folder, in PowerShell:
+You need Python 3.13. From the project folder, in PowerShell:
 
 ```powershell
 python -m venv .venv
