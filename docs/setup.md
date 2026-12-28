@@ -70,7 +70,7 @@ It checks the token, then saves it in Windows Credential Manager (or the equival
 
 ## Update it every day on GitHub
 
-`.github/workflows/daily.yml` loads the new files every morning at about 5:30 Pacific, from December to April, without your computer being on. It then puts `pass_report.json` on a branch called `report`, which holds only that file. Anyone can read it at:
+`.github/workflows/daily.yml` loads the new files every morning at about 8:15 Pacific, from December to April, without your computer being on. It then puts `pass_report.json` on a branch called `report`, which holds only that file. Anyone can read it at:
 
 ```
 https://raw.githubusercontent.com/adomer/winter_roads/report/pass_report.json
