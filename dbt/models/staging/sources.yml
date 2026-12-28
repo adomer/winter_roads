@@ -2,7 +2,7 @@ sources:
   - name: lake
     description: Daily Parquet partitions written by Dagster from the raw feed files.
     config:
-      external_location: "read_parquet('{{ env_var('WINTER_ROADS_DATA_DIR') }}/lake/{name}/dt=*/data.parquet', hive_partitioning = true)"
+      external_location: "read_parquet('{{ env_var('WINTER_ROADS_DATA_DIR', '../data') }}/lake/{name}/dt=*/data.parquet', hive_partitioning = true)"
     tables:
       - name: chain_controls
       - name: lane_closures

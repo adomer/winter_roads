@@ -49,6 +49,8 @@ python -m winter_roads.dev
 
 Open http://localhost:3000. The sensor looks for new files every 15 minutes. To load a day straight away, open the `refresh` job and materialize that day's partition.
 
+To run dbt on its own, activate the environment, go to the folder with `cd dbt`, then use `dbt debug` or `dbt build`. Close Dagster or let its run finish first, because DuckDB allows one writer at a time.
+
 ## Put the collector online
 
 The Worker collects without your computer being on. It needs Node.js 22 or later and a Cloudflare account with R2 turned on.
