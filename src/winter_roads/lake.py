@@ -1,8 +1,10 @@
 """Load one day of raw snapshots into a Parquet partition."""
 
 import json
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from gzip import BadGzipFile
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -19,11 +21,23 @@ class LoadResult:
     failed: list[str] = field(default_factory=list)
 
 
+def _read(store: RawStore, key: str) -> bytes | Exception:
+    """The file's contents, or the error if it cannot be unzipped.
+
+    Any other error means that the storage failed, so it must stop the run.
+    """
+    try:
+        return store.read(key)
+    except (BadGzipFile, EOFError, zlib.error) as error:
+        return error
+
+
 def load_day(store: RawStore, source: str, date: str) -> LoadResult:
     """Rebuild the partition from every raw file for that UTC date.
 
     The partition is replaced as a whole, so replaying a day never duplicates rows.
-    A file that cannot be parsed is reported and skipped; the raw copy stays put.
+    A file that cannot be read or parsed is reported and skipped; the raw copy stays put.
+    If every file is bad, the day fails and keeps the partition it had.
     """
     parse, schema = PARSERS[source]
     keys = store.keys(source, date)
@@ -41,15 +55,24 @@ def load_day(store: RawStore, source: str, date: str) -> LoadResult:
         # Small batches keep a full day of snapshots out of memory.
         for start in range(0, len(keys), 32):
             batch = keys[start : start + 32]
-            rows: list[dict] = []
-            for key, body in zip(batch, pool.map(store.read, batch), strict=True):
+            tables = [schema.empty_table()]
+            bodies = pool.map(lambda key: _read(store, key), batch)
+            for key, body in zip(batch, bodies, strict=True):
                 try:
+                    if isinstance(body, Exception):
+                        raise body
                     raw = RawKey.parse(key)
-                    rows.extend(parse(json.loads(body), raw.scope, raw.observed_at, key))
-                except (ValueError, KeyError, TypeError) as error:
+                    rows = parse(json.loads(body), raw.scope, raw.observed_at, key)
+                    tables.append(pa.Table.from_pylist(rows, schema=schema))
+                # Feeds can break in any way, and nothing here touches storage.
+                except Exception as error:
                     result.failed.append(f"{key}: {type(error).__name__} {error}")
-            if rows:
-                writer.write_table(pa.Table.from_pylist(rows, schema=schema))
-            result.rows += len(rows)
+            table = pa.concat_tables(tables)
+            if table.num_rows:
+                writer.write_table(table.combine_chunks())
+            result.rows += table.num_rows
+    if keys and len(result.failed) == len(keys):
+        partial.unlink()
+        raise ValueError(f"none of the {len(keys)} files could be read, such as {result.failed[0]}")
     partial.replace(target)
     return result
