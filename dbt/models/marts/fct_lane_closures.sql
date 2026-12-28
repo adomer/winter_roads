@@ -50,7 +50,6 @@ select
         when in_place_at is not null then 'in place'
         else 'scheduled'
     end                                                  as state,
-    closure_type = 'Full'                                as is_full_closure,
     -- Caltrans also marks closed ramps and rest areas as full closures.
     closure_type = 'Full'
         and facility in ('Mainline', 'Conventional Hwy') as closes_road,

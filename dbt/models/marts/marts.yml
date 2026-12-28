@@ -65,12 +65,12 @@ unit_tests:
           - { pass_id: north, route: SR-1, latitude: 39.1, longitude: -120.0, radius_km: 20 }
     expect:
       rows:
-        - { closure_key: starts near, pass_id: south, is_full_closure: true, closes_road: true }
-        - { closure_key: ends near, pass_id: south, is_full_closure: false, closes_road: false }
+        - { closure_key: starts near, pass_id: south, closes_road: true }
+        - { closure_key: ends near, pass_id: south, closes_road: false }
         # Within the radius of both passes, but closer to the north one.
-        - { closure_key: between two, pass_id: north, is_full_closure: true, closes_road: false }
-        - { closure_key: too far, pass_id: null, is_full_closure: true, closes_road: true }
-        - { closure_key: other route, pass_id: null, is_full_closure: true, closes_road: false }
+        - { closure_key: between two, pass_id: north, closes_road: false }
+        - { closure_key: too far, pass_id: null, closes_road: true }
+        - { closure_key: other route, pass_id: null, closes_road: false }
 
   - name: episodes_use_caltrans_change_time
     description: A status change starts when Caltrans says it did, not when we polled.
