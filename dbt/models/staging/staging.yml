@@ -26,7 +26,7 @@ models:
       - name: closure_key
         data_tests: [not_null]
   - name: stg_weather
-    description: Hourly National Weather Service forecasts, one copy per issue per day.
+    description: Hourly National Weather Service forecasts. One copy per issue per day.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments: { combination_of_columns: [dt, pass_id, issued_at, valid_hour] }

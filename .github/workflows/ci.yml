@@ -21,7 +21,7 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: ruff format --check .
-      # Runs every Dagster asset and dbt test on a fictional storm.
+      # Tests the code on a made-up storm with known answers, plus a few saved real records.
       - run: pytest
  
   collector:

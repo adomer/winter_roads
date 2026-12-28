@@ -1,6 +1,6 @@
 models:
   - name: dim_chain_control_points
-    description: Chain control locations, with a new row whenever their details change.
+    description: Chain control locations with a new row whenever their details change.
     columns:
       - name: point_version_id
         data_tests: [unique, not_null]
@@ -26,13 +26,13 @@ models:
           - accepted_values:
               arguments: { values: [scheduled, in place, finished, cancelled] }
       - name: pass_id
-        description: The nearest pass on the same route, if either end is within its radius_km.
+        description: The nearest pass on the same route if either end is within its radius_km.
         data_tests:
           - relationships: { arguments: { to: ref('passes'), field: pass_id } }
       - name: closes_road
         description: True when the road itself is fully closed, not a ramp or a rest area.
   - name: forecast_vs_actual
-    description: Day-ahead snow forecast against chain controls, per pass per Pacific day.
+    description: Day-ahead snow forecast against chain controls per pass per Pacific day.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments: { combination_of_columns: [pass_id, report_date] }
@@ -42,7 +42,7 @@ models:
           - accepted_values:
               arguments: { values: [hit, miss, false alarm, correct quiet day] }
   - name: pass_status
-    description: What the website shows for each pass.
+    description: The worst current sign status at each pass and the snow forecast for the next 24 hours.
     columns:
       - name: pass_id
         data_tests: [unique, not_null]

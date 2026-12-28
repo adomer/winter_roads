@@ -10,8 +10,9 @@ vars:
   # UTC day to rebuild in the incremental models. Null means every day.
   dt: null
   # Inches of day-ahead snow that count as "the forecast called for chains".
+  # A starting assumption, to be tuned once there is a season of data.
   snow_threshold_in: 1.0
-  # A longer silence than this is a hole in our data, not a steady status.
+  # A longer silence than this is a hole in the data, not a steady status.
   gap_minutes: 30
 
 models:

@@ -1,6 +1,6 @@
 seeds:
   - name: chain_statuses
-    description: What each Caltrans chain control code means, and how severe it is.
+    description: What each Caltrans chain control code means and how severe it is.
     columns:
       - name: status
         data_tests: [unique, not_null]
