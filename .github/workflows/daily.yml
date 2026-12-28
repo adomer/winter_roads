@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   schedule:
     # Early morning, when the day before is complete in Pacific time. December to April.
-    - cron: "17 5 * 1-4,12 *"
+    - cron: "30 5 * 1-4,12 *"
       timezone: America/Los_Angeles
 
 # Two runs at once would each publish a report.
