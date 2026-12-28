@@ -88,6 +88,7 @@ It checks the token, then saves it in Windows Credential Manager (or the equival
 ## Design choices
 
 - **Raw files are never changed.** Any day can be rebuilt from them, and rebuilding it replaces that day instead of adding duplicates.
+- **No dbt snapshots.** Here a "snapshot" is one saved copy of a feed. `dbt snapshot` only records what it sees when it runs, so it would miss changes between runs, and its history can't be rebuilt if it is lost. The collector keeps every copy instead, and the models work out the history from those files, including the Type 2 `dim_chain_control_points`.
 - **Gaps stay visible.** If collection stops for more than 30 minutes, an episode ends at its last sighting and a new one starts afterwards.
 - **Change times come from Caltrans** when they are later than the last file that still showed the old status, which is more precise than the polling time. Otherwise the first sighting is used.
 - **The forecast call is simple.** An inch or more of snow, forecast before midnight, counts as predicting chain controls. The inch is a starting assumption, to be tuned once there is a season of data. Change `snow_threshold_in` in `dbt/dbt_project.yml`.
