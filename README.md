@@ -4,20 +4,17 @@ A pipeline that records chain controls and closures on California's mountain pas
 
 Caltrans publishes the current status of each chain control point but not its history. This project builds that history from regular snapshots.
 
-```
-Caltrans + National Weather Service
-        |
-        v
-collector      Cloudflare Worker saves raw files to R2, one feed a minute
-        |
-        v
-Dagster        a sensor spots new files and loads them by day into Parquet
-        |
-        v
-dbt + DuckDB   snapshots become episodes, lane closures and forecast scores
-        |
-        v
-pass_report.json for the website
+```mermaid
+flowchart TD
+    feeds["Caltrans and National Weather Service feeds"]
+    collector["<b>Collector</b><br>Cloudflare Worker, one feed a minute"]
+    r2[("<b>R2</b><br>raw JSON files")]
+    dagster["<b>Dagster</b><br>sensor finds new files and loads them by day"]
+    lake[("<b>Parquet</b><br>one file per feed per day")]
+    dbt["<b>dbt + DuckDB</b><br>episodes, lane closures and forecast scores"]
+    report["<b>pass_report.json</b><br>for the website"]
+
+    feeds --> collector --> r2 --> dagster --> lake --> dbt --> report
 ```
 
 ## Run it on made-up data
@@ -84,6 +81,75 @@ It checks the token, then saves it in Windows Credential Manager (or the equival
 | `fct_lane_closures` | lane closure, with its final known state |
 | `forecast_vs_actual` | pass and day: hit, miss, false alarm or correct quiet day |
 | `pass_status` | pass, with its worst current status and snow in the next 24 hours |
+
+## Data model
+
+The seeds and the tables dbt builds from the staging models, with their main columns:
+
+```mermaid
+erDiagram
+    fct_lane_closures {
+        varchar closure_key PK
+        varchar state
+        timestamptz in_place_at
+    }
+
+    passes ||--o{ int_pass_points : "pass_id"
+    passes ||--o| pass_status : "pass_id"
+    passes ||--o{ forecast_vs_actual : "pass_id"
+    int_pass_points |o--|{ dim_chain_control_points : "point_id"
+    dim_chain_control_points }|--|{ fct_chain_control_episodes : "point_id"
+    chain_statuses |o--o{ fct_chain_control_episodes : "status"
+
+    passes {
+        varchar pass_id PK
+        varchar pass_name
+        varchar route
+        integer radius_km
+    }
+    chain_statuses {
+        varchar status PK
+        varchar category
+        integer severity
+    }
+    int_pass_points {
+        varchar point_id PK
+        varchar pass_id FK
+        double distance_km
+    }
+    dim_chain_control_points {
+        varchar point_version_id PK
+        varchar point_id
+        varchar location_name
+        timestamptz valid_from
+        timestamptz valid_to
+        boolean is_current
+    }
+    fct_chain_control_episodes {
+        varchar episode_id PK
+        varchar point_id FK
+        varchar status FK
+        timestamptz started_at
+        timestamptz ended_at
+        bigint duration_minutes
+    }
+    forecast_vs_actual {
+        varchar pass_id PK, FK
+        date report_date PK
+        double forecast_snow_in
+        boolean had_controls
+        varchar outcome
+    }
+    pass_status {
+        varchar pass_id PK, FK
+        varchar status
+        timestamptz since
+        double snow_next_24h_in
+    }
+```
+
+- `point_id` repeats in `dim_chain_control_points`, once per version. Filter on `is_current` for the latest details.
+- `fct_lane_closures` stands alone, because lane closures are not matched to passes.
 
 ## Design choices
 
