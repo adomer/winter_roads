@@ -2,8 +2,8 @@ models:
   - name: stg_chain_controls
     description: Every chain control point at every collection time.
     data_tests:
-      - unique_together:
-          arguments: { columns: [point_id, observed_at] }
+      - dbt_utils.unique_combination_of_columns:
+          arguments: { combination_of_columns: [point_id, observed_at] }
     columns:
       - name: point_id
         data_tests: [not_null]
@@ -20,16 +20,16 @@ models:
   - name: stg_lane_closures
     description: The last known state of each lane closure on each day.
     data_tests:
-      - unique_together:
-          arguments: { columns: [dt, closure_key] }
+      - dbt_utils.unique_combination_of_columns:
+          arguments: { combination_of_columns: [dt, closure_key] }
     columns:
       - name: closure_key
         data_tests: [not_null]
   - name: stg_weather
     description: Hourly National Weather Service forecasts, one copy per issue per day.
     data_tests:
-      - unique_together:
-          arguments: { columns: [dt, pass_id, issued_at, valid_hour] }
+      - dbt_utils.unique_combination_of_columns:
+          arguments: { combination_of_columns: [dt, pass_id, issued_at, valid_hour] }
     columns:
       - name: pass_id
         data_tests:

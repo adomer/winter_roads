@@ -32,12 +32,12 @@ dbt_project = DbtProject(project_dir=REPO_ROOT / "dbt", profiles_dir=REPO_ROOT /
 
 
 def manifest_is_stale() -> bool:
-    """True when a dbt file has changed since dbt last described the project."""
+    """True when packages are missing or a dbt file changed since dbt last ran."""
     manifest = dbt_project.manifest_path
-    if not manifest.exists():
+    if dbt_project.has_uninstalled_deps or not manifest.exists():
         return True
     files = [p for p in dbt_project.project_dir.rglob("*") if p.suffix in (".sql", ".yml", ".csv")]
-    sources = [p for p in files if "target" not in p.parts]
+    sources = [p for p in files if not {"target", "dbt_packages"} & set(p.parts)]
     return max(p.stat().st_mtime for p in sources) > manifest.stat().st_mtime
 
 
