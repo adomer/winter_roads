@@ -1,20 +1,32 @@
--- The worst current status at each pass, plus snow on the way. Feeds the website.
+-- The worst current status at each pass, plus snow on the way. Feeds pass_report.json.
 with current_points as (
     select
-        pass_points.pass_id,
         episodes.*,
         points.location_name,
-        points.direction
+        points.direction,
+        -- Caltrans's own change time still holds when our collection had a gap.
+        coalesce(episodes.reported_change_at, episodes.started_at) as since
+    from {{ ref('fct_chain_control_episodes') }} as episodes
+    inner join {{ ref('dim_chain_control_points') }} as points using (point_id)
+    where episodes.is_current and points.is_current
+    -- Leave out a sign that has dropped out of its feed. Each district is one feed.
+    qualify episodes.last_observed_at
+        >= max(episodes.last_observed_at) over (partition by points.district)
+        - interval '{{ var("gap_minutes") }} minutes'
+)
+
+, pass_signs as (
+    select
+        pass_points.pass_id,
+        current_points.*,
+        max(current_points.since) over (partition by pass_points.pass_id) as last_change_at
     from {{ ref('int_pass_points') }} as pass_points
-    inner join {{ ref('fct_chain_control_episodes') }} as episodes
-        on pass_points.point_id = episodes.point_id and episodes.is_current
-    inner join {{ ref('dim_chain_control_points') }} as points
-        on pass_points.point_id = points.point_id and points.is_current
+    inner join current_points using (point_id)
 )
 
 , worst as (
     select *
-    from current_points
+    from pass_signs
     qualify row_number() over (
         partition by pass_id order by severity desc, started_at, point_id
     ) = 1
@@ -48,9 +60,9 @@ select
     statuses.meaning,
     worst.location_name,
     worst.direction,
-    -- Caltrans's own change time still holds when our collection had a gap.
-    coalesce(worst.reported_change_at, worst.started_at) as since,
-    worst.last_observed_at                               as observed_at,
+    -- A pass is open only once the last of its signs is.
+    case when worst.category = 'open' then worst.last_change_at else worst.since end as since,
+    worst.last_observed_at                                                           as observed_at,
     snow.snow_next_24h_in,
     snow.forecast_issued_at
 from {{ ref('passes') }} as passes

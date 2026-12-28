@@ -235,3 +235,56 @@ unit_tests:
         - { pass_id: 22 hours, forecast_snow_in: 0.0, had_controls: false, outcome: correct quiet day }
         - { pass_id: closed part of day, forecast_snow_in: 5.0, had_controls: true, outcome: hit }
         - { pass_id: trucks only, forecast_snow_in: 0.0, had_controls: false, outcome: correct quiet day }
+
+  - name: pass_status_rules
+    description: Missing signs, the date a pass opened, and the 24-hour snow total.
+    model: pass_status
+    given:
+      - input: ref('passes')
+        rows:
+          - { pass_id: reopened }
+          - { pass_id: closed }
+          - { pass_id: feed down }
+      - input: ref('int_pass_points')
+        rows:
+          - { pass_id: reopened, point_id: always open }
+          - { pass_id: reopened, point_id: just opened }
+          - { pass_id: reopened, point_id: removed }
+          - { pass_id: closed, point_id: gate }
+          - { pass_id: closed, point_id: below the gate }
+          - { pass_id: feed down, point_id: other district }
+      - input: ref('dim_chain_control_points')
+        rows:
+          - { point_id: always open, district: 3, is_current: true }
+          - { point_id: just opened, district: 3, is_current: true }
+          - { point_id: removed, district: 3, is_current: true }
+          - { point_id: gate, district: 3, is_current: true }
+          - { point_id: below the gate, district: 3, is_current: true }
+          - { point_id: other district, district: 9, is_current: true }
+      - input: ref('fct_chain_control_episodes')
+        rows:
+          - { point_id: always open, status: R-0, category: open, severity: 0, is_current: true, started_at: "2026-11-01 00:00:00+00", last_observed_at: "2026-12-25 10:30:00+00" }
+          - { point_id: just opened, status: R-0, category: open, severity: 0, is_current: true, started_at: "2026-12-25 09:00:00+00", last_observed_at: "2026-12-25 10:00:00+00" }
+          - { point_id: removed, status: R-3, category: chains, severity: 6, is_current: true, started_at: "2026-12-20 00:00:00+00", last_observed_at: "2026-12-25 09:59:00+00" }
+          - { point_id: gate, status: RC, category: closed, severity: 9, is_current: true, started_at: "2026-11-15 00:00:00+00", last_observed_at: "2026-12-25 10:30:00+00" }
+          - { point_id: below the gate, status: R-0, category: open, severity: 0, is_current: true, started_at: "2026-12-24 00:00:00+00", last_observed_at: "2026-12-25 10:30:00+00" }
+          # This whole feed stopped a day earlier, so its last status is still the best we have.
+          - { point_id: other district, status: R-2, category: chains, severity: 5, is_current: true, started_at: "2026-12-23 00:00:00+00", last_observed_at: "2026-12-24 10:30:00+00" }
+      - input: ref('chain_statuses')
+        rows:
+          - { status: R-0 }
+      - input: ref('stg_weather')
+        format: sql
+        rows: |
+          select
+              date '2026-12-25' as dt,
+              'closed' as pass_id,
+              timestamptz '2026-12-25 06:00:00+00' as issued_at,
+              timestamptz '2026-12-25 06:00:00+00' + to_hours(hour) as valid_hour,
+              1.0 as snowfall_in
+          from range(72) as hours (hour)
+    expect:
+      rows:
+        - { pass_id: reopened, status: R-0, since: "2026-12-25 09:00:00+00", snow_next_24h_in: null }
+        - { pass_id: closed, status: RC, since: "2026-11-15 00:00:00+00", snow_next_24h_in: 24.0 }
+        - { pass_id: feed down, status: R-2, since: "2026-12-23 00:00:00+00", snow_next_24h_in: null }
