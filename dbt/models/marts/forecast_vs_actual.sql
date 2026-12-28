@@ -17,7 +17,8 @@ with forecasts as (
         issued_at,
         sum(coalesce(snowfall_in, 0)) as snow_in
     from forecasts
-    where {{ pacific_date('issued_at') }} < forecast_date
+    -- Only the day before counts, so an old forecast cannot stand in for a missing one.
+    where {{ pacific_date('issued_at') }} = forecast_date - 1
     group by pass_id, forecast_date, issued_at
     -- 23 allows for the day the clocks go forward.
     having count(*) >= 23
@@ -28,23 +29,25 @@ with forecasts as (
     select
         pass_points.pass_id,
         observations.point_id,
-        {{ pacific_date('observations.observed_at') }}                                       as observed_date,
-        bool_or(statuses.category in ('chains', 'held'))                                     as had_controls,
-        -- Closed all day usually means a seasonal gate, which says nothing about a storm.
-        bool_or(statuses.category = 'closed') and not bool_and(statuses.category = 'closed') as closed_part_of_day,
-        count(distinct date_trunc('hour', observations.observed_at))                         as hours_observed
+        {{ pacific_date('observations.observed_at') }}               as observed_date,
+        bool_or(statuses.category in ('chains', 'held', 'closed'))   as had_controls,
+        count(distinct date_trunc('hour', observations.observed_at)) as hours_observed
     from {{ ref('stg_chain_controls') }} as observations
     inner join {{ ref('int_pass_points') }} as pass_points using (point_id)
     inner join {{ ref('chain_statuses') }} as statuses using (status)
+    -- A sign that reports nothing is not evidence of a quiet day.
+    where statuses.category <> 'unknown'
     group by all
+    -- Closed all day usually means a seasonal gate, which says nothing about a storm.
+    having not bool_and(statuses.category = 'closed')
 )
 
 , actual as (
     select
         pass_id,
         observed_date,
-        bool_or(had_controls or closed_part_of_day) as had_controls,
-        max(hours_observed)                         as hours_observed
+        bool_or(had_controls) as had_controls,
+        max(hours_observed)   as hours_observed
     from point_days
     group by all
 )

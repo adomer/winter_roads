@@ -65,8 +65,8 @@ def test_forecast_is_scored(pipeline):
     assert outcomes["donner"] == outcomes["echo"] == "hit"
     assert outcomes["conway"] == "miss"
     assert outcomes["carson"] == "false alarm"
-    # A seasonal gate that is shut all day is not a storm.
-    assert outcomes["ebbetts"] == "correct quiet day"
+    # A seasonal gate that is shut all day says nothing about the forecast.
+    assert "ebbetts" not in outcomes
 
 
 def test_lane_closure_states(pipeline):

@@ -163,3 +163,75 @@ unit_tests:
         - { status: R-0, started_at: "2026-11-20 08:00:00+00", duration_minutes: 50525 }
         - { status: R-1, started_at: "2026-12-25 10:05:00+00", duration_minutes: 0 }
         - { status: R-2, started_at: "2026-12-25 10:05:00+00", duration_minutes: 5 }
+
+  # 25 December runs from 08:00 UTC to 08:00 UTC the next day. Each pass has one sign.
+  - name: scoring_rules
+    description: The forecast limits, and the days that are left out of the scoring.
+    model: forecast_vs_actual
+    given:
+      - input: ref('int_pass_points')
+        format: sql
+        rows: |
+          select unnest([
+              'one inch', 'under one inch', 'midnight', 'old forecast', '22 hours', '21 hours',
+              'closed all day', 'closed part of day', 'not reported', 'trucks only'
+          ]) as pass_id, pass_id as point_id
+      - input: ref('chain_statuses')
+        rows:
+          - { status: R-0, category: open }
+          - { status: R-2, category: chains }
+          - { status: TH, category: trucks }
+          - { status: RC, category: closed }
+          - { status: NOT REPORTED, category: unknown }
+      - input: ref('stg_weather')
+        format: sql
+        rows: |
+          select
+              date '2026-12-25' as dt,
+              pass_id,
+              cast(issued_at as timestamptz) as issued_at,
+              timestamptz '2026-12-25 08:00:00+00' + to_hours(hour) as valid_hour,
+              case when hour = 0 then snow else 0 end as snowfall_in
+          from (values
+              ('one inch', '2026-12-25 07:59:00+00', 1.0),
+              ('under one inch', '2026-12-25 07:59:00+00', 0.9),
+              ('midnight', '2026-12-25 07:59:00+00', 0.0),
+              ('midnight', '2026-12-25 08:00:00+00', 5.0),
+              ('old forecast', '2026-12-24 07:59:00+00', 5.0),
+              ('22 hours', '2026-12-25 07:59:00+00', 0.0),
+              ('21 hours', '2026-12-25 07:59:00+00', 0.0),
+              ('closed all day', '2026-12-25 07:59:00+00', 5.0),
+              ('closed part of day', '2026-12-25 07:59:00+00', 5.0),
+              ('not reported', '2026-12-25 07:59:00+00', 0.0),
+              ('trucks only', '2026-12-25 07:59:00+00', 0.0)
+          ) as forecasts (pass_id, issued_at, snow)
+          cross join range(24) as hours (hour)
+      - input: ref('stg_chain_controls')
+        format: sql
+        rows: |
+          select
+              point_id,
+              timestamptz '2026-12-25 08:00:00+00' + to_hours(hour) as observed_at,
+              case when hour = 0 then first_status else later_status end as status
+          from (values
+              ('one inch', 'R-2', 'R-2', 24),
+              ('under one inch', 'R-2', 'R-2', 24),
+              ('midnight', 'R-0', 'R-0', 24),
+              ('old forecast', 'R-2', 'R-2', 24),
+              ('22 hours', 'R-0', 'R-0', 22),
+              ('21 hours', 'R-0', 'R-0', 21),
+              ('closed all day', 'RC', 'RC', 24),
+              ('closed part of day', 'RC', 'R-0', 24),
+              ('not reported', 'NOT REPORTED', 'NOT REPORTED', 24),
+              ('trucks only', 'TH', 'TH', 24)
+          ) as signs (point_id, first_status, later_status, hours_seen)
+          cross join range(24) as hours (hour)
+          where hour < hours_seen
+    expect:
+      rows:
+        - { pass_id: one inch, forecast_snow_in: 1.0, had_controls: true, outcome: hit }
+        - { pass_id: under one inch, forecast_snow_in: 0.9, had_controls: true, outcome: miss }
+        - { pass_id: midnight, forecast_snow_in: 0.0, had_controls: false, outcome: correct quiet day }
+        - { pass_id: 22 hours, forecast_snow_in: 0.0, had_controls: false, outcome: correct quiet day }
+        - { pass_id: closed part of day, forecast_snow_in: 5.0, had_controls: true, outcome: hit }
+        - { pass_id: trucks only, forecast_snow_in: 0.0, had_controls: false, outcome: correct quiet day }
