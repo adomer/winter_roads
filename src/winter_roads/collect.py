@@ -5,6 +5,7 @@ python -m winter_roads.collect --every 5    repeat every five minutes until Ctrl
 """
 
 import argparse
+import http.client
 import json
 import time
 import urllib.request
@@ -31,7 +32,7 @@ def collect_once(store: LocalStore) -> int:
     for source, scope, url in feed_urls():
         try:
             body = fetch(url)
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, http.client.HTTPException) as error:
             failures += 1
             print(f"FAILED {source}/{scope}: {error}")
             continue
