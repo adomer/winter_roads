@@ -87,8 +87,8 @@ It checks the token, then saves it in Windows Credential Manager (or the equival
 
 - **Raw files are never changed.** Any day can be rebuilt from them, and rebuilding it replaces that day instead of adding duplicates.
 - **Gaps stay visible.** If collection stops for more than 30 minutes, an episode ends at its last sighting and a new one starts afterwards.
-- **Change times come from Caltrans** when they fall between two snapshots, which is more precise than the polling time.
-- **The forecast call is simple.** An inch or more of snow, forecast before midnight, counts as predicting chain controls. Change `snow_threshold_in` in `dbt/dbt_project.yml`.
+- **Change times come from Caltrans** when they are later than the last file that still showed the old status, which is more precise than the polling time. Otherwise the first sighting is used.
+- **The forecast call is simple.** An inch or more of snow, forecast before midnight, counts as predicting chain controls. The inch is a starting assumption, to be tuned once there is a season of data. Change `snow_threshold_in` in `dbt/dbt_project.yml`.
 - **A point closed all day is left out of the scoring**, because it is usually a seasonal gate. A storm that shuts a point for a full day is left out too.
 - **DuckDB allows one writer,** so Dagster runs one job at a time.
 
