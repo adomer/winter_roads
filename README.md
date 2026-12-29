@@ -81,7 +81,7 @@ erDiagram
 - **Gaps stay visible.** If collection stops for more than 30 minutes, an episode ends at its last sighting and a new one starts afterwards.
 - **Change times come from Caltrans** when they are later than the last file that still showed the old status, which is more precise than the polling time. Otherwise the first sighting is used.
 - **The forecast call is simple.** An inch or more of snow, forecast before midnight, counts as predicting chain controls. Rules that apply only to trucks do not count as chain controls. The inch is a starting assumption, to be tuned once there is a season of data. Change `snow_threshold_in` in `dbt/dbt_project.yml`.
-- **A point closed all day is left out of the scoring**, because it is usually a seasonal gate. A storm that shuts a point for a full day is left out too.
+- **Only new chain controls count in the scoring.** A sign that starts the day with controls already up is left out for that day, because they come from an earlier storm or from a closed seasonal gate. The pass is scored on its other signs. If every sign starts the day with controls, the pass is not scored.
 - **The collector stays inside Cloudflare's free limits.** It writes at most one file a minute, refuses any file over 40 KB, and stops for good on 1 May 2027 UTC.
 
 ## Setup

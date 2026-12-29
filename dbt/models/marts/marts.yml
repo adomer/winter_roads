@@ -32,11 +32,13 @@ models:
       - name: closes_road
         description: True when the road itself is fully closed, not a ramp or a rest area.
   - name: forecast_vs_actual
-    description: Day-ahead snow forecast against chain controls per pass per Pacific day.
+    description: Day-ahead snow forecast against new chain controls, per pass per Pacific day.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments: { combination_of_columns: [pass_id, report_date] }
     columns:
+      - name: had_controls
+        description: True when controls went up at a sign that began the day without them.
       - name: outcome
         data_tests:
           - accepted_values:
@@ -166,7 +168,7 @@ unit_tests:
         - { status: R-1, started_at: "2026-12-25 10:05:00+00", duration_minutes: 0 }
         - { status: R-2, started_at: "2026-12-25 10:05:00+00", duration_minutes: 5 }
 
-  # 25 December runs from 08:00 UTC to 08:00 UTC the next day. Each pass has one sign.
+  # 25 December runs from 08:00 UTC to 08:00 UTC the next day. A name such as "some new / 1" is one of several signs at the pass "some new".
   - name: scoring_rules
     description: The forecast limits, and the days that are left out of the scoring.
     model: forecast_vs_actual
@@ -176,8 +178,9 @@ unit_tests:
         rows: |
           select unnest([
               'one inch', 'under one inch', 'midnight', 'old forecast', '22 hours', '21 hours',
-              'closed all day', 'closed part of day', 'not reported', 'trucks only'
-          ]) as pass_id, pass_id as point_id
+              'closed all day', 'closed part of day', 'left over', 'not reported', 'trucks only',
+              'some left over / 1', 'some left over / 2', 'some new / 1', 'some new / 2'
+          ]) as point_id, split_part(point_id, ' / ', 1) as pass_id
       - input: ref('chain_statuses')
         rows:
           - { status: R-0, category: open }
@@ -204,6 +207,9 @@ unit_tests:
               ('21 hours', '2026-12-25 07:59:00+00', 0.0),
               ('closed all day', '2026-12-25 07:59:00+00', 5.0),
               ('closed part of day', '2026-12-25 07:59:00+00', 5.0),
+              ('left over', '2026-12-25 07:59:00+00', 0.0),
+              ('some left over', '2026-12-25 07:59:00+00', 0.0),
+              ('some new', '2026-12-25 07:59:00+00', 0.0),
               ('not reported', '2026-12-25 07:59:00+00', 0.0),
               ('trucks only', '2026-12-25 07:59:00+00', 0.0)
           ) as forecasts (pass_id, issued_at, snow)
@@ -216,14 +222,19 @@ unit_tests:
               timestamptz '2026-12-25 08:00:00+00' + to_hours(hour) as observed_at,
               case when hour = 0 then first_status else later_status end as status
           from (values
-              ('one inch', 'R-2', 'R-2', 24),
-              ('under one inch', 'R-2', 'R-2', 24),
+              ('one inch', 'R-0', 'R-2', 24),
+              ('under one inch', 'R-0', 'R-2', 24),
               ('midnight', 'R-0', 'R-0', 24),
-              ('old forecast', 'R-2', 'R-2', 24),
+              ('old forecast', 'R-0', 'R-2', 24),
               ('22 hours', 'R-0', 'R-0', 22),
               ('21 hours', 'R-0', 'R-0', 21),
               ('closed all day', 'RC', 'RC', 24),
-              ('closed part of day', 'RC', 'R-0', 24),
+              ('closed part of day', 'R-0', 'RC', 24),
+              ('left over', 'R-2', 'R-0', 24),
+              ('some left over / 1', 'R-2', 'R-0', 24),
+              ('some left over / 2', 'R-0', 'R-0', 24),
+              ('some new / 1', 'R-2', 'R-2', 24),
+              ('some new / 2', 'R-0', 'R-2', 24),
               ('not reported', 'NOT REPORTED', 'NOT REPORTED', 24),
               ('trucks only', 'TH', 'TH', 24)
           ) as signs (point_id, first_status, later_status, hours_seen)
@@ -236,6 +247,8 @@ unit_tests:
         - { pass_id: midnight, forecast_snow_in: 0.0, had_controls: false, outcome: correct quiet day }
         - { pass_id: 22 hours, forecast_snow_in: 0.0, had_controls: false, outcome: correct quiet day }
         - { pass_id: closed part of day, forecast_snow_in: 5.0, had_controls: true, outcome: hit }
+        - { pass_id: some left over, forecast_snow_in: 0.0, had_controls: false, outcome: correct quiet day }
+        - { pass_id: some new, forecast_snow_in: 0.0, had_controls: true, outcome: miss }
         - { pass_id: trucks only, forecast_snow_in: 0.0, had_controls: false, outcome: correct quiet day }
 
   - name: pass_status_rules

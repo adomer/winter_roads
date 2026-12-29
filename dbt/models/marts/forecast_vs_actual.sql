@@ -1,4 +1,4 @@
--- Did the forecast issued before midnight predict chain controls the next day?
+-- Did the forecast issued before midnight predict new chain controls the next day?
 with forecasts as (
     select
         pass_id,
@@ -38,8 +38,9 @@ with forecasts as (
     -- A sign that reports nothing is not evidence of a quiet day.
     where statuses.category <> 'unknown'
     group by all
-    -- Closed all day usually means a seasonal gate, which says nothing about a storm.
-    having not bool_and(statuses.category = 'closed')
+    -- A sign that began the day with controls has them from an earlier storm, or is a
+    -- closed seasonal gate. Neither says anything about this day's forecast.
+    having not arg_min(statuses.category in ('chains', 'held', 'closed'), observations.observed_at)
 )
 
 , actual as (
