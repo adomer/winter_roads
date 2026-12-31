@@ -37,8 +37,8 @@ models:
       - dbt_utils.unique_combination_of_columns:
           arguments: { combination_of_columns: [pass_id, report_date] }
     columns:
-      - name: had_controls
-        description: True when controls went up at a sign that began the day without them.
+      - name: controls_went_up
+        description: True when controls went up at any sign that day, even if it also had them earlier.
       - name: outcome
         data_tests:
           - accepted_values:
@@ -179,7 +179,8 @@ unit_tests:
           select unnest([
               'one inch', 'under one inch', 'midnight', 'old forecast', '22 hours', '21 hours',
               'closed all day', 'closed part of day', 'left over', 'not reported', 'trucks only',
-              'some left over / 1', 'some left over / 2', 'some new / 1', 'some new / 2'
+              'some left over / 1', 'some left over / 2', 'some new / 1', 'some new / 2',
+              'up again', 'closed gate / 1', 'closed gate / 2', 'not over'
           ]) as point_id, split_part(point_id, ' / ', 1) as pass_id
       - input: ref('chain_statuses')
         rows:
@@ -210,17 +211,25 @@ unit_tests:
               ('left over', '2026-12-25 07:59:00+00', 0.0),
               ('some left over', '2026-12-25 07:59:00+00', 0.0),
               ('some new', '2026-12-25 07:59:00+00', 0.0),
+              ('up again', '2026-12-25 07:59:00+00', 5.0),
+              ('closed gate', '2026-12-25 07:59:00+00', 5.0),
+              ('not over', '2026-12-26 07:59:00+00', 0.0),
               ('not reported', '2026-12-25 07:59:00+00', 0.0),
               ('trucks only', '2026-12-25 07:59:00+00', 0.0)
           ) as forecasts (pass_id, issued_at, snow)
-          cross join range(24) as hours (hour)
+          -- The last 24 hours are for "not over", whose day is 26 December.
+          cross join range(48) as hours (hour)
       - input: ref('stg_chain_controls')
         format: sql
         rows: |
           select
               point_id,
               timestamptz '2026-12-25 08:00:00+00' + to_hours(hour) as observed_at,
-              case when hour = 0 then first_status else later_status end as status
+              case
+                  when hour = 0 then first_status
+                  when hour = 1 and point_id = 'up again' then 'R-0'
+                  else later_status
+              end as status
           from (values
               ('one inch', 'R-0', 'R-2', 24),
               ('under one inch', 'R-0', 'R-2', 24),
@@ -235,21 +244,26 @@ unit_tests:
               ('some left over / 2', 'R-0', 'R-0', 24),
               ('some new / 1', 'R-2', 'R-2', 24),
               ('some new / 2', 'R-0', 'R-2', 24),
+              ('up again', 'R-2', 'R-2', 24),
+              ('closed gate / 1', 'RC', 'RC', 24),
+              ('closed gate / 2', 'R-0', 'R-0', 24),
+              ('not over', 'R-0', 'R-0', 47),
               ('not reported', 'NOT REPORTED', 'NOT REPORTED', 24),
               ('trucks only', 'TH', 'TH', 24)
           ) as signs (point_id, first_status, later_status, hours_seen)
-          cross join range(24) as hours (hour)
+          cross join range(48) as hours (hour)
           where hour < hours_seen
     expect:
       rows:
-        - { pass_id: one inch, forecast_snow_in: 1.0, had_controls: true, outcome: hit }
-        - { pass_id: under one inch, forecast_snow_in: 0.9, had_controls: true, outcome: miss }
-        - { pass_id: midnight, forecast_snow_in: 0.0, had_controls: false, outcome: correct quiet day }
-        - { pass_id: 22 hours, forecast_snow_in: 0.0, had_controls: false, outcome: correct quiet day }
-        - { pass_id: closed part of day, forecast_snow_in: 5.0, had_controls: true, outcome: hit }
-        - { pass_id: some left over, forecast_snow_in: 0.0, had_controls: false, outcome: correct quiet day }
-        - { pass_id: some new, forecast_snow_in: 0.0, had_controls: true, outcome: miss }
-        - { pass_id: trucks only, forecast_snow_in: 0.0, had_controls: false, outcome: correct quiet day }
+        - { pass_id: one inch, forecast_snow_in: 1.0, controls_went_up: true, outcome: hit }
+        - { pass_id: under one inch, forecast_snow_in: 0.9, controls_went_up: true, outcome: miss }
+        - { pass_id: midnight, forecast_snow_in: 0.0, controls_went_up: false, outcome: correct quiet day }
+        - { pass_id: 22 hours, forecast_snow_in: 0.0, controls_went_up: false, outcome: correct quiet day }
+        - { pass_id: closed part of day, forecast_snow_in: 5.0, controls_went_up: true, outcome: hit }
+        - { pass_id: some new, forecast_snow_in: 0.0, controls_went_up: true, outcome: miss }
+        - { pass_id: up again, forecast_snow_in: 5.0, controls_went_up: true, outcome: hit }
+        - { pass_id: closed gate, forecast_snow_in: 5.0, controls_went_up: false, outcome: false alarm }
+        - { pass_id: trucks only, forecast_snow_in: 0.0, controls_went_up: false, outcome: correct quiet day }
 
   - name: pass_status_rules
     description: Missing signs, the date a pass opened, and the 24-hour snow total.
