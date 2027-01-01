@@ -1,0 +1,123 @@
+{
+  "generated_at": "2027-01-01T22:15:31+00:00",
+  "source": "Caltrans and the National Weather Service",
+  "notice": "Not for travel decisions. Check quickmap.dot.ca.gov before driving.",
+  "passes": [
+    {
+      "pass_id": "carson",
+      "pass_name": "Carson Pass",
+      "route": "SR-88",
+      "status": "ROAD CLOSED",
+      "category": "closed",
+      "meaning": "Closed to traffic",
+      "location_name": "2 MILES WO KIRKWOOD - CARSON SPUR",
+      "direction": "East",
+      "since": "2026-12-30T01:48:58+00:00",
+      "observed_at": "2027-01-01T22:12:39+00:00",
+      "snow_next_24h_in": 1.6,
+      "forecast_issued_at": "2027-01-01T21:01:03+00:00"
+    },
+    {
+      "pass_id": "conway",
+      "pass_name": "Conway Summit",
+      "route": "US-395",
+      "status": "R-2",
+      "category": "chains",
+      "meaning": "Chains required except 4WD or AWD with snow tires",
+      "location_name": "Foot of Conway / 8 Mi. N of Lee Vining",
+      "direction": "North",
+      "since": "2026-12-30T10:13:28+00:00",
+      "observed_at": "2027-01-01T22:11:39+00:00",
+      "snow_next_24h_in": 1.5,
+      "forecast_issued_at": "2027-01-01T18:30:40+00:00"
+    },
+    {
+      "pass_id": "crestview",
+      "pass_name": "Crestview",
+      "route": "US-395",
+      "status": "R-2",
+      "category": "chains",
+      "meaning": "Chains required except 4WD or AWD with snow tires",
+      "location_name": "Crestview MTCE Stn. / 8 Mi. N of Jct. 203",
+      "direction": "North",
+      "since": "2026-12-30T10:10:28+00:00",
+      "observed_at": "2027-01-01T22:11:39+00:00",
+      "snow_next_24h_in": 2.0,
+      "forecast_issued_at": "2027-01-01T18:30:40+00:00"
+    },
+    {
+      "pass_id": "donner",
+      "pass_name": "Donner Summit",
+      "route": "I-80",
+      "status": "R-2",
+      "category": "chains",
+      "meaning": "Chains required except 4WD or AWD with snow tires",
+      "location_name": "Truckee",
+      "direction": "East",
+      "since": "2026-12-29T04:26:31+00:00",
+      "observed_at": "2027-01-01T22:10:41+00:00",
+      "snow_next_24h_in": 1.0,
+      "forecast_issued_at": "2027-01-01T21:01:03+00:00"
+    },
+    {
+      "pass_id": "ebbetts",
+      "pass_name": "Ebbetts Pass",
+      "route": "SR-4",
+      "status": "ROAD CLOSED",
+      "category": "closed",
+      "meaning": "Closed to traffic",
+      "location_name": "MOUNT REBA ROAD - EBBETTS PASS",
+      "direction": "East",
+      "since": "2026-11-18T06:41:28+00:00",
+      "observed_at": "2027-01-01T22:12:39+00:00",
+      "snow_next_24h_in": 1.8,
+      "forecast_issued_at": "2027-01-01T21:01:03+00:00"
+    },
+    {
+      "pass_id": "echo",
+      "pass_name": "Echo Summit",
+      "route": "US-50",
+      "status": "HT",
+      "category": "held",
+      "meaning": "All traffic held",
+      "location_name": "Echo Summit (Holding only)",
+      "direction": "East",
+      "since": "2027-01-01T22:08:58+00:00",
+      "observed_at": "2027-01-01T22:10:41+00:00",
+      "snow_next_24h_in": 1.5,
+      "forecast_issued_at": "2027-01-01T21:01:03+00:00"
+    },
+    {
+      "pass_id": "luther",
+      "pass_name": "Luther Pass",
+      "route": "SR-89",
+      "status": "R-2",
+      "category": "chains",
+      "meaning": "Chains required except 4WD or AWD with snow tires",
+      "location_name": "PICKETTS JUNCTION",
+      "direction": "North",
+      "since": "2026-12-30T00:25:12+00:00",
+      "observed_at": "2027-01-01T22:12:39+00:00",
+      "snow_next_24h_in": 1.2,
+      "forecast_issued_at": "2027-01-01T18:30:40+00:00"
+    },
+    {
+      "pass_id": "sonora",
+      "pass_name": "Sonora Pass",
+      "route": "SR-108",
+      "status": "ROAD CLOSED",
+      "category": "closed",
+      "meaning": "Closed to traffic",
+      "location_name": "SNOW PARK - SONORA PASS",
+      "direction": "East",
+      "since": "2026-11-18T02:00:55+00:00",
+      "observed_at": "2027-01-01T22:12:39+00:00",
+      "snow_next_24h_in": 2.5,
+      "forecast_issued_at": "2027-01-01T18:30:40+00:00"
+    }
+  ],
+  "forecast_outcomes": {
+    "hit": 28,
+    "miss": 3
+  }
+}
